@@ -403,7 +403,7 @@ const AddClinic = ({ mode = 'add', initialData = {}, onSubmit }) => {
   const [formData, setFormData] = useState({
     name: '', address: '', city: '', contactNumber: '',
     openingTime: '', closingTime: '', hospitalLogo: null,
-    emailAddress: '', website: '', licenseNumber: '', issuingAuthority: '',
+    emailAddress: '', website: '', licenseNumber: '', issuingAuthority: '', clinicOwner: '',
     recommended: false, hospitalDocuments: null, hospitalContract: null,
     freeFollowUps: '', clinicalEstablishmentCertificate: null,
     businessRegistrationCertificate: null, clinicType: '',
@@ -1033,6 +1033,7 @@ const AddClinic = ({ mode = 'add', initialData = {}, onSubmit }) => {
         closingTime: formData.closingTime, hospitalLogo: await convertIfExists(formData.hospitalLogo),
         emailAddress: formData.emailAddress, website: formData.website?.trim() ? normalizeWebsite(formData.website.trim()) : '',
         licenseNumber: formData.licenseNumber, issuingAuthority: formData.issuingAuthority,
+        clinicOwner: formData.clinicOwner?.trim() || '',
         hospitalDocuments: await convertIfExists(formData.hospitalDocuments),
         contractorDocuments: await convertIfExists(formData.hospitalContract),
         clinicalEstablishmentCertificate: await convertIfExists(formData.clinicalEstablishmentCertificate),
@@ -1271,6 +1272,10 @@ const AddClinic = ({ mode = 'add', initialData = {}, onSubmit }) => {
         <Field label="Issuing Authority" error={errors.issuingAuthority}>
           <Input type="text" name="issuingAuthority" value={formData.issuingAuthority} error={errors.issuingAuthority}
             onChange={handleInputChange} onKeyDown={e => { if (/[0-9]/.test(e.key)) e.preventDefault() }} />
+        </Field>
+        <Field label="Clinic Owner" error={errors.clinicOwner}>
+          <Input type="text" name="clinicOwner" placeholder="Enter clinic owner name" value={formData.clinicOwner || ''}
+            error={errors.clinicOwner} onChange={handleInputChange} />
         </Field>
       </FieldGrid>
     </>

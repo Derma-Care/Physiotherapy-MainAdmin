@@ -68,6 +68,7 @@ const OPTIONAL_ADDITIONAL = [
   'city',
   'website',
   'issuingAuthority',
+  'clinicOwner',
   'subscription',
   'subscriptionDates',
   'subscriptionStartDate',
@@ -920,6 +921,23 @@ const ClinicDetails = () => {
                             if (v.trim() && !/^[A-Za-z\s]*$/.test(v))
                               setErr('issuingAuthority', 'Only alphabets and spaces')
                             else clearErr('issuingAuthority')
+                          }}
+                        />
+                      </Field>
+                    </CCol>
+                  )}
+                  {(isEditingAdditional || hasDocValue(editableClinicData.clinicOwner)) && (
+                    <CCol md={6}>
+                      <Field label="Clinic Owner" error={formErrors.clinicOwner}>
+                        <input
+                          className="cd-input"
+                          style={inp(!!formErrors.clinicOwner, !isEditingAdditional)}
+                          value={editableClinicData.clinicOwner || ''}
+                          disabled={!isEditingAdditional}
+                          placeholder="Clinic owner name"
+                          onChange={(e) => {
+                            set('clinicOwner', e.target.value)
+                            clearErr('clinicOwner')
                           }}
                         />
                       </Field>

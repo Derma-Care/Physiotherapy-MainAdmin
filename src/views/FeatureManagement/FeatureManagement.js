@@ -4,7 +4,19 @@ import { toast, ToastContainer } from 'react-toastify'
 import 'react-toastify/dist/ReactToastify.css'
 import { MainAdmin_URL } from '../../baseUrl'
 import { ConfirmationModal } from '../../Utils/ConfirmationDelete'
-import { ChevronRight, Trash2 } from 'lucide-react'
+import {
+  Trash2,
+  Search,
+  Plus,
+  X,
+  Check,
+  Shield,
+  CheckCheck,
+  XCircle,
+  RefreshCw,
+  Sparkles,
+} from 'lucide-react'
+import { CTable, CTableHead, CTableRow, CTableHeaderCell, CTableBody, CTableDataCell } from '@coreui/react'
 
 const FeatureManagement = () => {
   const [loading, setLoading] = useState(false)
@@ -23,20 +35,95 @@ const FeatureManagement = () => {
 
   const [activePlanTab, setActivePlanTab] = useState('Basic')
   const [newFeatureName, setNewFeatureName] = useState('')
-  const [fetchedPlans, setFetchedPlans] = useState([])
+  const [searchQuery, setSearchQuery] = useState('')
 
   const [deleteModalVisible, setDeleteModalVisible] = useState(false)
   const [featureToDelete, setFeatureToDelete] = useState('')
   const [deleting, setDeleting] = useState(false)
-
-  // NEW: tracks in-flight auto-save calls per plan so a burst of rapid
-  // checkbox clicks doesn't fire an overlapping request for the same plan.
   const [autoSaving, setAutoSaving] = useState(false)
 
   const availableActions = ['create', 'read', 'update', 'delete']
   const plans = ['Basic', 'Pro', 'Elite', 'Enterprise']
 
-  // Helper: pull the permissions object out of the API response
+  const planMap = {
+    Basic: 1,
+    Pro: 2,
+    Elite: 3,
+    Enterprise: 4,
+  }
+
+  // Refined Color Coding for Plans
+  const planColorConfig = {
+    Basic: {
+      color: '#0284c7',
+      bgLight: '#f0f9ff',
+      borderColor: '#bae6fd',
+      gradient: 'linear-gradient(135deg, #0284c7 0%, #0369a1 100%)',
+      badge: 'Starter',
+    },
+    Pro: {
+      color: '#6366f1',
+      bgLight: '#eef2ff',
+      borderColor: '#c7d2fe',
+      gradient: 'linear-gradient(135deg, #6366f1 0%, #4f46e5 100%)',
+      badge: 'Popular',
+    },
+    Elite: {
+      color: '#d97706',
+      bgLight: '#fffbeb',
+      borderColor: '#fde68a',
+      gradient: 'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)',
+      badge: 'Growth',
+    },
+    Enterprise: {
+      color: '#059669',
+      bgLight: '#ecfdf5',
+      borderColor: '#a7f3d0',
+      gradient: 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
+      badge: 'Complete',
+    },
+  }
+
+  // Refined Color Coding for Actions
+  const actionColorConfig = {
+    create: {
+      label: 'Create',
+      color: '#059669',
+      activeBg: '#ecfdf5',
+      activeBorder: '#10b981',
+      inactiveBg: '#ffffff',
+      inactiveBorder: '#e2e8f0',
+      inactiveText: '#94a3b8',
+    },
+    read: {
+      label: 'Read',
+      color: '#2563eb',
+      activeBg: '#eff6ff',
+      activeBorder: '#3b82f6',
+      inactiveBg: '#ffffff',
+      inactiveBorder: '#e2e8f0',
+      inactiveText: '#94a3b8',
+    },
+    update: {
+      label: 'Update',
+      color: '#d97706',
+      activeBg: '#fffbeb',
+      activeBorder: '#f59e0b',
+      inactiveBg: '#ffffff',
+      inactiveBorder: '#e2e8f0',
+      inactiveText: '#94a3b8',
+    },
+    delete: {
+      label: 'Delete',
+      color: '#dc2626',
+      activeBg: '#fef2f2',
+      activeBorder: '#ef4444',
+      inactiveBg: '#ffffff',
+      inactiveBorder: '#e2e8f0',
+      inactiveText: '#94a3b8',
+    },
+  }
+
   const extractPermissions = (body) => {
     if (!body) return null
     if (body.data && typeof body.data === 'object' && body.data.permissions) {
@@ -80,35 +167,16 @@ const FeatureManagement = () => {
     return record._id || record.id || record.permissionsId || record.permissionId || ''
   }
 
-  const planMap = {
-    Basic: 1,
-    Pro: 2,
-    Elite: 3,
-    Enterprise: 4,
-  }
-
-  // Only features with at least one action checked get persisted — same rule
-  // used everywhere else in this flow (handleSave, ClinicPermissionsTab, AddClinic).
-  const sanitizePlanPermissions = (planFeatures) =>
-    Object.fromEntries(
-      Object.entries(planFeatures || {}).filter(
-        ([, actions]) => Array.isArray(actions) && actions.length > 0,
-      ),
-    )
-
-  const fetchAllPermissions = async (force = false) => {
+  const fetchAllPermissions = async () => {
     setLoading(true)
     try {
-      // User requested to strictly use this exact endpoint
       const listRes = await axios.get(`${MainAdmin_URL}/getAllPermisssions`)
-
       const items = getPermissionsItems(listRes.data)
       const record = items.length > 0 ? items[0] : null
 
       if (record) {
         setPermissionsId(getPermissionsId(record))
         const perms = extractPermissions(record) || {}
-
         setFullPermissionsData(perms)
         setOriginalPermissions(perms)
 
@@ -131,7 +199,6 @@ const FeatureManagement = () => {
 
   useEffect(() => {
     fetchAllPermissions()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   const ensureEditing = () => {
@@ -140,7 +207,6 @@ const FeatureManagement = () => {
     }
   }
 
-  // Get only the features that belong to the current active plan
   const currentFeatures = Object.keys(fullPermissionsData[activePlanTab] || {})
 
   const handleAddFeature = () => {
@@ -154,7 +220,6 @@ const FeatureManagement = () => {
       return
     }
 
-    // Explicitly add the new feature to fullPermissionsData for the active plan
     setFullPermissionsData((prev) => {
       const next = JSON.parse(JSON.stringify(prev))
       if (!next[activePlanTab]) next[activePlanTab] = {}
@@ -164,9 +229,6 @@ const FeatureManagement = () => {
 
     setNewFeatureName('')
     setHasChanges(true)
-    // Not auto-saved here on purpose — a brand-new feature has no actions
-    // checked yet, so sanitizePlanPermissions would strip it out of the
-    // payload anyway. It gets persisted once an action is actually toggled on.
   }
 
   const handleDeleteFeature = (feature) => {
@@ -175,12 +237,6 @@ const FeatureManagement = () => {
     setDeleteModalVisible(true)
   }
 
-  // Persists the deletion via the update endpoint (PUT) instead of a
-  // dedicated delete endpoint. We send the active plan's feature map with
-  // `featureToDelete` removed — the backend overwrites the plan with
-  // whatever we send, so omitting the feature deletes it. This reuses the
-  // exact same `updatePermissionsByIdAndPlaneId` endpoint that toggles and
-  // "Save Permissions" already use.
   const confirmDeleteFeature = async () => {
     if (!featureToDelete) return
     setDeleting(true)
@@ -188,8 +244,6 @@ const FeatureManagement = () => {
     try {
       if (permissionsId) {
         const planId = planMap[activePlanTab] || 1
-
-        // Build the plan's feature map with the deleted feature removed
         const updatedPlanFeatures = { ...(fullPermissionsData[activePlanTab] || {}) }
         delete updatedPlanFeatures[featureToDelete]
 
@@ -215,9 +269,6 @@ const FeatureManagement = () => {
 
         toast.success(`'${featureToDelete}' removed from ${activePlanTab} plan.`)
       } else {
-        // No saved permissions record exists yet on the backend — nothing to
-        // call the update endpoint on. Just drop it locally; it simply won't
-        // be included the next time "Save Permissions" creates the record.
         setFullPermissionsData((prev) => {
           const next = JSON.parse(JSON.stringify(prev))
           if (next[activePlanTab]) delete next[activePlanTab][featureToDelete]
@@ -236,30 +287,10 @@ const FeatureManagement = () => {
     }
   }
 
-  // Persists the CURRENT state of the active plan's permissions via the
-  // update endpoint immediately after a checkbox toggle, instead of only on
-  // the big "Save Permissions" button. `updatedPlanFeatures` is the freshly
-  // computed feature map for `plan` — the caller must pass the POST-toggle
-  // value (never read fullPermissionsData here, since setState is async).
-  //
-  // FIX: this used to run updatedPlanFeatures through sanitizePlanPermissions,
-  // which drops any feature whose actions array is empty. That meant
-  // unchecking every action (Create/Read/Update/Delete) on a feature made it
-  // disappear from the PUT payload entirely instead of being sent as `[]` —
-  // so the backend was never told to clear it, and the old checked value
-  // stayed saved even though the UI showed it unchecked. A feature that is
-  // actively being toggled already exists on the plan, so its current state
-  // (including empty) must always be sent as-is.
   const persistPlanPermissions = async (plan, updatedPlanFeatures) => {
-    if (!permissionsId) {
-      // No saved record yet — nothing to PUT against. The toggle is still
-      // reflected locally; it gets created the first time "Save Permissions"
-      // (POST createPermissions) runs.
-      return
-    }
+    if (!permissionsId) return
 
     const planId = planMap[plan] || 1
-
     const updatePayload = {
       permissions: {
         [plan]: updatedPlanFeatures,
@@ -272,8 +303,6 @@ const FeatureManagement = () => {
         `${MainAdmin_URL}/updatePermissionsByIdAndPlaneId/${permissionsId}/${planId}`,
         updatePayload,
       )
-      // Keep the "last saved" snapshot in sync so Cancel reverts to this,
-      // not to a now-stale earlier state.
       setOriginalPermissions((prev) => ({
         ...prev,
         [plan]: updatedPlanFeatures,
@@ -286,16 +315,6 @@ const FeatureManagement = () => {
     }
   }
 
-  // FIX: persistPlanPermissions is now called AFTER setFullPermissionsData,
-  // not from inside its updater callback. State updater functions must stay
-  // pure — React can (and in React 18 StrictMode dev builds, DOES) invoke an
-  // updater more than once per click to help surface exactly this kind of
-  // bug. With the PUT call living inside the updater, a single checkbox
-  // click could fire two overlapping requests; whichever response landed
-  // last "won," which is what made toggles look like they weren't saving /
-  // silently reverted. Capturing the computed value in `updatedPlanFeatures`
-  // and persisting it once, outside the updater, guarantees exactly one
-  // network call per toggle with the correct final value.
   const togglePermission = (plan, feature, action) => {
     if (isEditMode && !isEditing) return
 
@@ -324,8 +343,6 @@ const FeatureManagement = () => {
     }
   }
 
-  // FIX: same treatment as togglePermission — compute inside the updater,
-  // persist outside it, exactly once.
   const toggleAllActionsForFeature = (plan, feature) => {
     if (isEditMode && !isEditing) return
 
@@ -355,10 +372,32 @@ const FeatureManagement = () => {
     }
   }
 
+  const handleToggleGlobalAll = (grantAll) => {
+    if (isEditMode && !isEditing) return
+
+    let updatedPlanFeatures = null
+
+    setFullPermissionsData((prev) => {
+      const next = JSON.parse(JSON.stringify(prev))
+      if (!next[activePlanTab]) next[activePlanTab] = {}
+
+      Object.keys(next[activePlanTab]).forEach((feat) => {
+        next[activePlanTab][feat] = grantAll ? [...availableActions] : []
+      })
+
+      updatedPlanFeatures = next[activePlanTab]
+      return next
+    })
+
+    setHasChanges(true)
+    if (updatedPlanFeatures) {
+      persistPlanPermissions(activePlanTab, updatedPlanFeatures)
+    }
+  }
+
   const handleSave = async () => {
     setLoading(true)
     try {
-      // Clean up the data: only send features that have at least one selected action
       const cleanedData = {}
       plans.forEach((plan) => {
         cleanedData[plan] = {}
@@ -371,19 +410,12 @@ const FeatureManagement = () => {
       })
 
       const payload = { permissions: cleanedData }
-
-      // Check if there's at least one feature across ALL plans
       const hasAnyFeatures = Object.values(cleanedData).some(
         (planFeatures) => Object.keys(planFeatures).length > 0,
       )
 
-      // If there's an ID AND at least one feature exists anywhere, we UPDATE.
-      // Otherwise (if completely empty like {"Basic": {}, "Pro": {}}), we CREATE.
       if (permissionsId && hasAnyFeatures) {
-        // Use the update endpoint (only updates the active plan tab's data)
         const planId = planMap[activePlanTab] || 1
-
-        // ONLY send the currently active plan's data for the update API
         const updatePayload = {
           permissions: {
             [activePlanTab]: cleanedData[activePlanTab] || {},
@@ -400,7 +432,7 @@ const FeatureManagement = () => {
         toast.success(`Permissions created successfully!`)
       }
 
-      await fetchAllPermissions(true)
+      await fetchAllPermissions()
       setIsEditing(false)
       setHasChanges(false)
     } catch (err) {
@@ -421,110 +453,174 @@ const FeatureManagement = () => {
     setHasChanges(false)
   }
 
-  const t = {
-    primary: '#1e3a8a',
-    primaryHover: '#1e40af',
-    surface: '#ffffff',
-    background: '#f8fafc',
-    border: '#e2e8f0',
-    text: '#0f172a',
-    textMuted: '#64748b',
-    success: '#10b981',
-    danger: '#ef4444',
-    dangerHover: '#dc2626',
-    radius: '12px',
-    shadow: '0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03)',
-    shadowHover: '0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05)'
-  }
+  const filteredFeatures = currentFeatures.filter((f) =>
+    f.toLowerCase().includes(searchQuery.toLowerCase().trim()),
+  )
+
+  const activeFeaturesCount = currentFeatures.filter(
+    (f) => (fullPermissionsData[activePlanTab]?.[f] || []).length > 0,
+  ).length
+
+  const activePlanMeta = planColorConfig[activePlanTab]
 
   return (
-    <>
-    <style>{`
-      .premium-btn {
-        transition: all 0.2s ease-in-out;
-        box-shadow: 0 2px 4px rgba(30, 58, 138, 0.2);
-      }
-      .premium-btn:hover:not(:disabled) {
-        transform: translateY(-1px);
-        box-shadow: 0 4px 6px rgba(30, 58, 138, 0.3);
-      }
-      .feature-card {
-        transition: all 0.3s ease;
-      }
-      .feature-card:hover {
-        transform: translateY(-2px);
-        box-shadow: ${t.shadowHover};
-        border-color: #cbd5e1 !important;
-      }
-      .plan-tab {
-        transition: all 0.2s ease;
-      }
-      .plan-tab:hover:not(.active-tab) {
-        background-color: #f1f5f9 !important;
-      }
-      .custom-checkbox {
-        width: 18px;
-        height: 18px;
-        cursor: inherit;
-        accent-color: ${t.primary};
-        transition: transform 0.1s;
-      }
-      .custom-checkbox:active:not(:disabled) {
-        transform: scale(0.9);
-      }
-      .delete-btn {
-        transition: all 0.2s ease;
-      }
-      .delete-btn:hover:not(:disabled) {
-        color: ${t.dangerHover} !important;
-        transform: scale(1.05);
-      }
-      .smooth-input {
-        transition: all 0.2s ease;
-      }
-      .smooth-input:focus {
-        border-color: ${t.primary} !important;
-        box-shadow: 0 0 0 3px rgba(30, 58, 138, 0.1) !important;
-        outline: none;
-      }
-    `}</style>
-    <div
-      style={{
-        padding: '28px',
-        backgroundColor: t.background,
-        borderRadius: t.radius,
-        boxShadow: t.shadow,
-        fontFamily: "'Inter', sans-serif"
-      }}
-    >
-      <ToastContainer position="top-right" />
+    <div style={{ padding: '4px 0 24px', minHeight: '80vh' }}>
+      <ToastContainer position="top-right" autoClose={3000} />
+
+      <style>{`
+        .perm-table thead th {
+          background: #185fa5 !important;
+          color: #ffffff !important;
+          font-size: 11px;
+          font-weight: 700;
+          padding: 11px 14px;
+          border: none;
+          letter-spacing: 0.5px;
+          text-transform: uppercase;
+        }
+        .perm-table tbody tr {
+          transition: background-color 0.15s ease;
+        }
+        .perm-table tbody tr:hover {
+          background-color: #f8fafc !important;
+        }
+        .perm-table tbody td {
+          padding: 8px 14px;
+          vertical-align: middle;
+          border-color: #f1f5f9;
+        }
+        .action-toggle-pill {
+          display: inline-flex;
+          align-items: center;
+          justifyContent: center;
+          gap: 5px;
+          padding: 5px 12px;
+          border-radius: 6px;
+          font-size: 11px;
+          font-weight: 700;
+          cursor: pointer;
+          user-select: none;
+          transition: all 0.15s ease;
+          min-width: 72px;
+        }
+        .action-toggle-pill:hover:not(.pill-disabled) {
+          transform: translateY(-1px);
+          box-shadow: 0 2px 4px rgba(0,0,0,0.06);
+        }
+        .pill-disabled {
+          cursor: not-allowed !important;
+          opacity: 0.65;
+        }
+        .plan-tab-chip {
+          padding: 8px 18px;
+          border-radius: 8px;
+          font-size: 13px;
+          font-weight: 600;
+          cursor: pointer;
+          border: 1.5px solid transparent;
+          background: transparent;
+          transition: all 0.2s ease;
+          display: inline-flex;
+          align-items: center;
+          gap: 8px;
+        }
+        .plan-tab-chip:hover:not(.active) {
+          background: #f1f5f9;
+        }
+        .plan-tab-chip.active {
+          font-weight: 700;
+          box-shadow: 0 2px 6px rgba(0,0,0,0.06);
+        }
+        .pro-input:focus {
+          border-color: #185fa5 !important;
+          box-shadow: 0 0 0 3px rgba(24, 95, 165, 0.12) !important;
+          outline: none;
+        }
+      `}</style>
+
+      {/* ── Top Header Controls ── */}
       <div
         style={{
           display: 'flex',
           justifyContent: 'space-between',
           alignItems: 'center',
-          marginBottom: '24px',
+          flexWrap: 'wrap',
+          gap: '12px',
+          marginBottom: '16px',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '20px' }}>
-          <h4 style={{ color: t.primary, margin: 0, fontWeight: '700' }}>
-            Plan Permissions Management
-          </h4>
-          {autoSaving && (
-            <span style={{ fontSize: '12px', color: t.textMuted, fontWeight: '600' }}>
-              Saving…
-            </span>
-          )}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+          <div
+            style={{
+              width: '36px',
+              height: '36px',
+              borderRadius: '8px',
+              background: '#185fa5',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              color: '#fff',
+            }}
+          >
+            <Shield size={18} />
+          </div>
+          <div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <h5
+                style={{
+                  margin: 0,
+                  fontSize: '17px',
+                  fontWeight: '700',
+                  color: '#185fa5',
+                  letterSpacing: '-0.2px',
+                }}
+              >
+                Plan Permissions Management
+              </h5>
+              {autoSaving && (
+                <span
+                  style={{
+                    fontSize: '11px',
+                    color: '#059669',
+                    fontWeight: '600',
+                    backgroundColor: '#ecfdf5',
+                    padding: '2px 8px',
+                    borderRadius: '12px',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '4px',
+                    border: '1px solid #a7f3d0',
+                  }}
+                >
+                  <RefreshCw size={10} style={{ animation: 'spin 1s linear infinite' }} />
+                  Auto-saving…
+                </span>
+              )}
+            </div>
+            {/* <p style={{ margin: '2px 0 0', fontSize: '12px', color: '#64748b' }}>
+              Configure role-based action permissions for each clinic subscription tier
+            </p> */}
+          </div>
         </div>
-        <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
+
+        {/* Action Buttons */}
+        <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
           {!isEditMode || hasChanges || isEditing ? (
             <>
               {isEditMode && (hasChanges || isEditing) && (
                 <button
                   type="button"
                   onClick={handleCancel}
-                  className="btn btn-outline-secondary premium-btn"
-                  style={{ borderRadius: '8px', fontWeight: '500' }}
+                  style={{
+                    padding: '7px 16px',
+                    borderRadius: '8px',
+                    border: '1.5px solid #cbd5e1',
+                    background: '#fff',
+                    color: '#334155',
+                    fontSize: '13px',
+                    fontWeight: '600',
+                    cursor: 'pointer',
+                  }}
                 >
                   Cancel
                 </button>
@@ -533,13 +629,16 @@ const FeatureManagement = () => {
                 type="button"
                 onClick={handleSave}
                 disabled={loading}
-                className="btn btn-primary premium-btn"
-                style={{ 
-                  backgroundColor: t.success, 
-                  borderColor: t.success, 
-                  borderRadius: '8px', 
+                style={{
+                  padding: '7px 20px',
+                  borderRadius: '8px',
+                  border: 'none',
+                  background: 'linear-gradient(135deg, #185fa5 0%, #0c447c 100%)',
+                  color: '#fff',
+                  fontSize: '13px',
                   fontWeight: '600',
-                  padding: '8px 20px'
+                  cursor: loading ? 'not-allowed' : 'pointer',
+                  boxShadow: '0 2px 6px rgba(24,95,165,0.25)',
                 }}
               >
                 {loading ? 'Saving...' : 'Save Permissions'}
@@ -549,13 +648,16 @@ const FeatureManagement = () => {
             <button
               type="button"
               onClick={handleEdit}
-              className="btn btn-primary premium-btn"
-              style={{ 
-                backgroundColor: t.primary, 
-                borderColor: t.primary, 
-                borderRadius: '8px', 
+              style={{
+                padding: '7px 20px',
+                borderRadius: '8px',
+                border: 'none',
+                background: 'linear-gradient(135deg, #185fa5 0%, #0c447c 100%)',
+                color: '#fff',
+                fontSize: '13px',
                 fontWeight: '600',
-                padding: '8px 20px'
+                cursor: 'pointer',
+                boxShadow: '0 2px 6px rgba(24,95,165,0.25)',
               }}
             >
               Edit Permissions
@@ -564,248 +666,381 @@ const FeatureManagement = () => {
         </div>
       </div>
 
+      {/* ── Main Container Card ── */}
       <div
         style={{
-          display: 'flex',
-          gap: '24px',
-          border: `1px solid ${t.border}`,
-          borderRadius: '16px',
+          background: '#fff',
+          borderRadius: '12px',
           overflow: 'hidden',
-          backgroundColor: t.surface,
-          boxShadow: '0 1px 2px rgba(0,0,0,0.02)'
+          boxShadow: '0 2px 10px rgba(0,0,0,0.04)',
+          border: '1px solid #e2e8f0',
         }}
       >
-        {/* Sidebar List of Plans */}
+        {/* Plan Selector Header Bar */}
         <div
           style={{
-            width: '280px',
-            backgroundColor: '#f8fafc',
-            borderRight: `1px solid ${t.border}`,
-            height: '700px',
             display: 'flex',
-            flexDirection: 'column',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            borderBottom: '1px solid #e2e8f0',
+            padding: '8px 16px',
+            background: '#fafbfc',
+            flexWrap: 'wrap',
+            gap: '8px',
           }}
         >
-          <div
-            style={{
-              padding: '24px 20px',
-              backgroundColor: '#f1f5f9',
-              borderBottom: `1px solid ${t.border}`,
-            }}
-          >
-            <div style={{ fontWeight: '800', color: '#0f172a', fontSize: '18px', letterSpacing: '-0.5px' }}>
-              Subscription Plans
-            </div>
-            <div style={{ color: t.textMuted, fontSize: '13px', marginTop: '6px', fontWeight: '500' }}>
-              Select a plan to configure permissions
-            </div>
-          </div>
-
-          <div style={{ flex: 1, overflowY: 'auto' }}>
+          {/* Plan Chips with Specific Colors */}
+          <div style={{ display: 'flex', gap: '6px' }}>
             {plans.map((plan) => {
               const isSelected = activePlanTab === plan
+              const meta = planColorConfig[plan]
+              const count = Object.keys(fullPermissionsData[plan] || {}).length
               return (
-                <div
+                <button
                   key={plan}
-                  className={`plan-tab ${isSelected ? 'active-tab' : ''}`}
+                  type="button"
                   onClick={() => setActivePlanTab(plan)}
+                  className={`plan-tab-chip ${isSelected ? 'active' : ''}`}
                   style={{
-                    padding: '18px 24px',
-                    cursor: 'pointer',
-                    backgroundColor: isSelected ? t.surface : 'transparent',
-                    borderLeft: `4px solid ${isSelected ? t.primary : 'transparent'}`,
-                    borderBottom: `1px solid ${t.border}`,
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
+                    backgroundColor: isSelected ? meta.bgLight : 'transparent',
+                    borderColor: isSelected ? meta.borderColor : 'transparent',
+                    color: isSelected ? meta.color : '#64748b',
                   }}
                 >
+                  <span>{plan} Plan</span>
                   <span
                     style={{
-                      fontSize: '15px',
-                      fontWeight: isSelected ? '700' : '600',
-                      color: isSelected ? t.primary : t.textMuted,
+                      fontSize: '11px',
+                      padding: '1px 7px',
+                      borderRadius: '10px',
+                      backgroundColor: isSelected ? meta.color : '#e2e8f0',
+                      color: isSelected ? '#fff' : '#64748b',
+                      fontWeight: '700',
                     }}
                   >
-                    {plan} Plan
+                    {count}
                   </span>
-                  <ChevronRight size={18} color={isSelected ? t.primary : '#cbd5e1'} style={{ transform: isSelected ? 'translateX(2px)' : 'none', transition: 'all 0.2s' }} />
-                </div>
+                </button>
               )
             })}
           </div>
+
+          {/* Plan Scope Summary Tag */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+            <span
+              style={{
+                fontSize: '12px',
+                fontWeight: '600',
+                color: activePlanMeta.color,
+                backgroundColor: activePlanMeta.bgLight,
+                border: `1px solid ${activePlanMeta.borderColor}`,
+                padding: '3px 10px',
+                borderRadius: '6px',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '5px',
+              }}
+            >
+              <Sparkles size={12} />
+              {activePlanTab} Tier: {activeFeaturesCount} of {currentFeatures.length} features active
+            </span>
+          </div>
         </div>
 
-        {/* Main Permission Area */}
+        {/* Toolbar: Search, Bulk Select All, and Inline Add Feature */}
         <div
           style={{
-            flex: 1,
-            padding: '32px 40px',
-            backgroundColor: t.surface,
-            height: '700px',
-            overflowY: 'auto',
+            padding: '10px 16px',
+            borderBottom: '1px solid #e2e8f0',
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: '10px',
+            background: '#ffffff',
           }}
         >
-          <div
-            style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              marginBottom: '32px',
-              borderBottom: `2px solid #f1f5f9`,
-              paddingBottom: '20px',
-            }}
-          >
-            <div style={{ fontSize: '24px', fontWeight: '800', color: '#0f172a', letterSpacing: '-0.5px' }}>
-              {activePlanTab} Permissions
-            </div>
-
-            <div style={{ display: 'flex', gap: '12px' }}>
+          {/* Search Box */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+            <div style={{ position: 'relative', width: '220px' }}>
+              <Search
+                size={14}
+                color="#94a3b8"
+                style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)' }}
+              />
               <input
                 type="text"
-                placeholder="New Feature (e.g. Settings)"
-                value={newFeatureName}
-                onChange={(e) => setNewFeatureName(e.target.value)}
-                className="form-control smooth-input"
-                style={{ width: '240px', borderRadius: '8px', border: `1px solid ${t.border}`, padding: '10px 16px' }}
-                disabled={!isEditing && isEditMode}
+                placeholder="Search feature..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="pro-input"
+                style={{
+                  width: '100%',
+                  padding: '6px 28px 6px 30px',
+                  border: '1.5px solid #cbd5e1',
+                  borderRadius: '7px',
+                  fontSize: '12px',
+                  color: '#1e293b',
+                  outline: 'none',
+                }}
               />
-              <button
-                className="btn btn-primary premium-btn"
-                onClick={handleAddFeature}
-                disabled={!isEditing && isEditMode}
-                style={{ backgroundColor: '#8b5cf6', borderColor: '#8b5cf6', borderRadius: '8px', fontWeight: '600', padding: '0 20px' }}
-              >
-                + Add
-              </button>
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  style={{
+                    position: 'absolute',
+                    right: '8px',
+                    top: '50%',
+                    transform: 'translateY(-50%)',
+                    background: 'none',
+                    border: 'none',
+                    cursor: 'pointer',
+                    color: '#94a3b8',
+                    padding: 0,
+                    display: 'flex',
+                  }}
+                >
+                  <X size={12} />
+                </button>
+              )}
             </div>
+
+            {/* Bulk Grant/Revoke All Buttons */}
+            <button
+              type="button"
+              onClick={() => handleToggleGlobalAll(true)}
+              disabled={!isEditing && isEditMode}
+              style={{
+                padding: '5px 10px',
+                borderRadius: '6px',
+                border: '1px solid #a7f3d0',
+                backgroundColor: '#ecfdf5',
+                color: '#059669',
+                fontSize: '12px',
+                fontWeight: '600',
+                cursor: !isEditing && isEditMode ? 'not-allowed' : 'pointer',
+                opacity: !isEditing && isEditMode ? 0.6 : 1,
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '4px',
+              }}
+              title="Grant all 4 permissions to every feature"
+            >
+              <CheckCheck size={13} /> Grant All
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handleToggleGlobalAll(false)}
+              disabled={!isEditing && isEditMode}
+              style={{
+                padding: '5px 10px',
+                borderRadius: '6px',
+                border: '1px solid #fecaca',
+                backgroundColor: '#fef2f2',
+                color: '#dc2626',
+                fontSize: '12px',
+                fontWeight: '600',
+                cursor: !isEditing && isEditMode ? 'not-allowed' : 'pointer',
+                opacity: !isEditing && isEditMode ? 0.6 : 1,
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '4px',
+              }}
+              title="Revoke all permissions from every feature"
+            >
+              <XCircle size={13} /> Revoke All
+            </button>
           </div>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-            {currentFeatures.length === 0 ? (
-              <div style={{ textAlign: 'center', padding: '40px', color: t.textMuted }}>
-                No features defined yet. Add a new feature above.
-              </div>
-            ) : (
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '16px' }}>
-                {currentFeatures.map((feature) => {
-                  const planPermissions = fullPermissionsData[activePlanTab]?.[feature] || []
-                  const allSelected = planPermissions.length === availableActions.length
+          {/* Inline Add Feature */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+            <input
+              type="text"
+              placeholder="New feature name..."
+              value={newFeatureName}
+              onChange={(e) => setNewFeatureName(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') handleAddFeature()
+              }}
+              disabled={!isEditing && isEditMode}
+              className="pro-input"
+              style={{
+                padding: '6px 10px',
+                border: '1.5px solid #cbd5e1',
+                borderRadius: '7px',
+                fontSize: '12px',
+                color: '#1e293b',
+                width: '180px',
+                outline: 'none',
+              }}
+            />
+            <button
+              type="button"
+              onClick={handleAddFeature}
+              disabled={!isEditing && isEditMode}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '4px',
+                padding: '6px 12px',
+                borderRadius: '7px',
+                border: 'none',
+                background: '#185fa5',
+                color: '#fff',
+                fontSize: '12px',
+                fontWeight: '600',
+                cursor: !isEditing && isEditMode ? 'not-allowed' : 'pointer',
+                opacity: !isEditing && isEditMode ? 0.6 : 1,
+              }}
+            >
+              <Plus size={13} /> Add
+            </button>
+          </div>
+        </div>
+
+        {/* ── Compact Permissions Table (Color-Coded Actions, No Vertical Bloat) ── */}
+        <div style={{ maxHeight: 'calc(100vh - 270px)', overflowY: 'auto' }}>
+          <CTable className="perm-table mb-0" hover responsive>
+            <CTableHead>
+              <CTableRow>
+                <CTableHeaderCell style={{ width: '36%' }}>FEATURE / MODULE</CTableHeaderCell>
+                {availableActions.map((action) => {
+                  const meta = actionColorConfig[action]
+                  return (
+                    <CTableHeaderCell key={action} className="text-center" style={{ width: '13%' }}>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                        <span
+                          style={{
+                            width: '6px',
+                            height: '6px',
+                            borderRadius: '50%',
+                            backgroundColor: meta.color === '#059669' ? '#34d399' : meta.color === '#2563eb' ? '#60a5fa' : meta.color === '#d97706' ? '#fbbf24' : '#f87171',
+                          }}
+                        />
+                        {meta.label}
+                      </span>
+                    </CTableHeaderCell>
+                  )
+                })}
+                <CTableHeaderCell className="text-center" style={{ width: '12%' }}>
+                  ALL ACTIONS
+                </CTableHeaderCell>
+              </CTableRow>
+            </CTableHead>
+
+            <CTableBody>
+              {filteredFeatures.length === 0 ? (
+                <CTableRow>
+                  <CTableDataCell colSpan={6} style={{ textAlign: 'center', padding: '40px 20px', color: '#94a3b8' }}>
+                    {searchQuery
+                      ? `No features found matching "${searchQuery}"`
+                      : `No features configured for the ${activePlanTab} Plan. Use Add Feature above.`}
+                  </CTableDataCell>
+                </CTableRow>
+              ) : (
+                filteredFeatures.map((feature) => {
+                  const assignedActions = fullPermissionsData[activePlanTab]?.[feature] || []
+                  const allSelected = assignedActions.length === availableActions.length
+                  const anySelected = assignedActions.length > 0
 
                   return (
-                    <div
-                      key={feature}
-                      className="feature-card"
-                      style={{
-                        padding: '16px',
-                        border: `1px solid ${t.border}`,
-                        borderRadius: '12px',
-                        backgroundColor: '#ffffff',
-                        boxShadow: '0 1px 3px rgba(0,0,0,0.02)',
-                        display: 'flex',
-                        flexDirection: 'column'
-                      }}
-                    >
-                      <div
-                        style={{
-                          display: 'flex',
-                          justifyContent: 'space-between',
-                          alignItems: 'center',
-                          marginBottom: '16px',
-                          paddingBottom: '12px',
-                          borderBottom: '1px solid #f1f5f9'
-                        }}
-                      >
-                        <div style={{ fontSize: '15px', fontWeight: '700', color: '#1e293b', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '100px' }} title={feature}>
-                          {feature}
-                        </div>
-
-                        <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
-                          <label
-                            style={{
-                              fontSize: '12px',
-                              color: t.textMuted,
-                              display: 'flex',
-                              alignItems: 'center',
-                              gap: '6px',
-                              cursor: isEditing || !isEditMode ? 'pointer' : 'not-allowed',
-                              margin: 0,
-                              fontWeight: '500'
-                            }}
-                          >
-                            <input
-                              type="checkbox"
-                              checked={allSelected}
-                              onChange={() => toggleAllActionsForFeature(activePlanTab, feature)}
-                              disabled={!isEditing && isEditMode}
-                              className="custom-checkbox"
-                            />
-                            All
-                          </label>
+                    <CTableRow key={feature}>
+                      {/* Feature Name & Delete Action */}
+                      <CTableDataCell>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                           <button
-                            className="delete-btn"
+                            type="button"
                             onClick={() => handleDeleteFeature(feature)}
                             disabled={!isEditing && isEditMode}
                             style={{
                               border: 'none',
                               background: 'transparent',
-                              color: !isEditing && isEditMode ? '#fca5a5' : t.dangerHover,
+                              color: !isEditing && isEditMode ? '#cbd5e1' : '#ef4444',
                               cursor: !isEditing && isEditMode ? 'not-allowed' : 'pointer',
-                              display: 'flex',
+                              padding: '2px',
+                              display: 'inline-flex',
                               alignItems: 'center',
-                              justifyContent: 'center',
-                              padding: '4px'
                             }}
-                            title="Delete Feature from all plans"
+                            title={`Delete feature '${feature}'`}
                           >
-                            <Trash2 size={16} />
+                            <Trash2 size={14} />
                           </button>
-                        </div>
-                      </div>
 
-                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '12px' }}>
-                        {availableActions.map((action) => {
-                          const isChecked = planPermissions.includes(action)
-                          return (
-                            <label
-                              key={action}
+                          {/* Status Dot */}
+                          <div
+                            style={{
+                              width: '7px',
+                              height: '7px',
+                              borderRadius: '50%',
+                              backgroundColor: allSelected ? '#10b981' : anySelected ? '#f59e0b' : '#cbd5e1',
+                              flexShrink: 0,
+                            }}
+                          />
+
+                          <span style={{ fontWeight: '600', color: '#1e293b', fontSize: '13px' }}>
+                            {feature}
+                          </span>
+                        </div>
+                      </CTableDataCell>
+
+                      {/* 4 Action Color-Coded Toggle Pills */}
+                      {availableActions.map((action) => {
+                        const isChecked = assignedActions.includes(action)
+                        const meta = actionColorConfig[action]
+
+                        return (
+                          <CTableDataCell key={action} className="text-center">
+                            <button
+                              type="button"
+                              onClick={() => togglePermission(activePlanTab, feature, action)}
+                              disabled={!isEditing && isEditMode}
+                              className={`action-toggle-pill ${!isEditing && isEditMode ? 'pill-disabled' : ''}`}
                               style={{
-                                fontSize: '13px',
-                                color: isChecked ? '#0f172a' : t.textMuted,
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: '8px',
-                                cursor: isEditing || !isEditMode ? 'pointer' : 'not-allowed',
-                                margin: 0,
-                                fontWeight: isChecked ? '600' : '500',
-                                transition: 'color 0.2s'
+                                border: `1.5px solid ${isChecked ? meta.activeBorder : meta.inactiveBorder}`,
+                                backgroundColor: isChecked ? meta.activeBg : meta.inactiveBg,
+                                color: isChecked ? meta.color : meta.inactiveText,
                               }}
                             >
-                              <input
-                                type="checkbox"
-                                checked={isChecked}
-                                onChange={() => togglePermission(activePlanTab, feature, action)}
-                                disabled={!isEditing && isEditMode}
-                                className="custom-checkbox"
-                                style={{ width: '16px', height: '16px' }}
-                              />
-                              <span style={{ textTransform: 'capitalize' }}>{action}</span>
-                            </label>
-                          )
-                        })}
-                      </div>
-                    </div>
+                              {isChecked ? <Check size={12} strokeWidth={3} /> : null}
+                              <span>{meta.label}</span>
+                            </button>
+                          </CTableDataCell>
+                        )
+                      })}
+
+                      {/* Select All Checkbox / Toggle */}
+                      <CTableDataCell className="text-center">
+                        <button
+                          type="button"
+                          onClick={() => toggleAllActionsForFeature(activePlanTab, feature)}
+                          disabled={!isEditing && isEditMode}
+                          className={`action-toggle-pill ${!isEditing && isEditMode ? 'pill-disabled' : ''}`}
+                          style={{
+                            border: `1.5px solid ${allSelected ? '#86efac' : '#e2e8f0'}`,
+                            backgroundColor: allSelected ? '#f0fdf4' : '#ffffff',
+                            color: allSelected ? '#16a34a' : '#64748b',
+                            minWidth: '60px',
+                          }}
+                        >
+                          {allSelected ? <Check size={12} strokeWidth={3} /> : null}
+                          <span>{allSelected ? 'Full' : 'Select'}</span>
+                        </button>
+                      </CTableDataCell>
+                    </CTableRow>
                   )
-                })}
-              </div>
-            )}
-          </div>
+                })
+              )}
+            </CTableBody>
+          </CTable>
         </div>
       </div>
 
+      {/* Delete Confirmation Modal */}
       <ConfirmationModal
         isVisible={deleteModalVisible}
-        message={`Are you sure you want to delete the feature '${featureToDelete}' from the ${activePlanTab} plan?`}
+        message={`Are you sure you want to remove the feature '${featureToDelete}' from the ${activePlanTab} plan?`}
         onConfirm={confirmDeleteFeature}
         onCancel={() => {
           setDeleteModalVisible(false)
@@ -814,7 +1049,6 @@ const FeatureManagement = () => {
         confirmDisabled={deleting}
       />
     </div>
-    </>
   )
 }
 
