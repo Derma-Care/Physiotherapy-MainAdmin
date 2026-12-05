@@ -73,7 +73,7 @@ const SendModal = ({ onClose, onSend, permission, onRequestPermission }) => {
     setSending(true)
     await new Promise((r) => setTimeout(r, 1000))
     if (permission === 'granted') {
-      try { new Notification(form.title, { body: form.body, icon: '/favicon.ico' }) } catch {}
+      try { new Notification(form.title, { body: form.body, icon: '/favicon.png' }) } catch {}
     }
     onSend(form)
     setSending(false)

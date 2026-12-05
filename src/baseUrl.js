@@ -1,10 +1,10 @@
 // export const BASE_URL = 'http://alb-dev-sc-197990416.ap-south-1.elb.amazonaws.com/api'
 
-import axios from "axios"
+import axios from 'axios'
 
 // const ipUrl = 'localhost'
-// const ipUrl = 'physioelite-api.chiselon.online'
-const ipUrl = 'https://api.ccmsforkinetix.site'
+const ipUrl = 'https://api.ccms-clinicessentials.site'
+// const ipUrl = 'https://api.physioelitece.fit'
 
 export const BASE_URL = `${ipUrl}`
 export const CLINIC_ADMIN_URL = `${ipUrl}`
@@ -163,7 +163,6 @@ export const getAllServiceAdvertisement = 'admin/ServiceAdvertisement/getAll'
 export const AddServiceAdvertisement = 'admin/ServiceAdvertisement/add'
 export const deleteServiceAdvertisement = 'admin/ServiceAdvertisement/deleteByCarouselId'
 
-
 export const doctorAvailableUrl = 'doctorId'
 export const getAllDoctors = `doctors`
 
@@ -212,10 +211,7 @@ export const deleteProcedureDetails = 'admin/deleteSubService'
 
 export const updateProcedureDetails = 'admin/updateSubService'
 
-
-
 export const getSubService = 'admin/getSubService'
-
 
 // ─── Status API ───────────────────────────────────────────────────────────────
 // These endpoints trigger backend email notifications on status change.
@@ -226,15 +222,13 @@ export const statusapi = {
    * Moves clinic to VERIFICATION_IN_PROGRESS.
    * Backend should send a "verification started" email to clinic's emailAddress.
    */
-  startClinic: (id) =>
-    axios.put(`${MainAdmin_URL}/start-verification/${id}`),
+  startClinic: (id) => axios.put(`${MainAdmin_URL}/start-verification/${id}`),
 
   /**
    * Moves clinic to VERIFIED.
    * Backend should send a "congratulations, you are verified" email.
    */
-  verifyClinic: (id) =>
-    axios.put(`${MainAdmin_URL}/verify/${id}`),
+  verifyClinic: (id) => axios.put(`${MainAdmin_URL}/verify/${id}`),
 
   /**
    * Moves clinic to REJECTED with a reason.

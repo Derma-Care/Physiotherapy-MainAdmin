@@ -5,6 +5,9 @@ import 'react-toastify/dist/ReactToastify.css'
 import { MainAdmin_URL } from '../../baseUrl'
 import { ConfirmationModal } from '../../Utils/ConfirmationDelete'
 import { ChevronRight, Trash2 } from 'lucide-react'
+import SpecializationPermissionsSection, {
+  isLegacySpecializationKey,
+} from './SpecializationPermissionsSection'
 
 const FeatureManagement = () => {
   const [loading, setLoading] = useState(false)
@@ -35,6 +38,14 @@ const FeatureManagement = () => {
 
   const availableActions = ['create', 'read', 'update', 'delete']
   const plans = ['Basic', 'Pro', 'Elite', 'Enterprise']
+  const planLabels = {
+    Basic: 'Clinic Essentials',
+    Pro: 'Pro Plan',
+    Elite: 'Elite Plan',
+    Enterprise: 'Enterprise Plan',
+  }
+  const getPlanLabel = (plan) => planLabels[plan] || `${plan} Plan`
+  const [specializationKeySet, setSpecializationKeySet] = useState(new Set())
 
   // Helper: pull the permissions object out of the API response
   const extractPermissions = (body) => {
@@ -140,14 +151,24 @@ const FeatureManagement = () => {
     }
   }
 
-  // Get only the features that belong to the current active plan
-  const currentFeatures = Object.keys(fullPermissionsData[activePlanTab] || {})
+  // Get only the standard flat features that belong to the current active plan
+  const currentFeatures = Object.keys(fullPermissionsData[activePlanTab] || {}).filter(
+    (feature) =>
+      !specializationKeySet.has(feature) &&
+      !isLegacySpecializationKey(feature, fullPermissionsData[activePlanTab]?.[feature]) &&
+      Array.isArray(fullPermissionsData[activePlanTab]?.[feature]),
+  )
 
   const handleAddFeature = () => {
     ensureEditing()
 
     const feature = newFeatureName.trim()
     if (!feature) return
+
+    if (feature === 'Specialization' || specializationKeySet.has(feature)) {
+      toast.info('Use the Specialization & SOAP Notes section below to manage specializations.')
+      return
+    }
 
     if (currentFeatures.includes(feature)) {
       toast.warning('Feature already exists in this plan!')
@@ -355,6 +376,23 @@ const FeatureManagement = () => {
     }
   }
 
+  const handleSpecializationChange = (nextPlanPermissions) => {
+    if (isEditMode && !isEditing) return
+
+    let updatedPlanFeatures = null
+    setFullPermissionsData((prev) => {
+      const next = JSON.parse(JSON.stringify(prev))
+      next[activePlanTab] = nextPlanPermissions
+      updatedPlanFeatures = next[activePlanTab]
+      return next
+    })
+
+    setHasChanges(true)
+    if (updatedPlanFeatures) {
+      persistPlanPermissions(activePlanTab, updatedPlanFeatures)
+    }
+  }
+
   const handleSave = async () => {
     setLoading(true)
     try {
@@ -364,8 +402,10 @@ const FeatureManagement = () => {
         cleanedData[plan] = {}
         const features = fullPermissionsData[plan] || {}
         Object.keys(features).forEach((feature) => {
-          if (features[feature] && features[feature].length > 0) {
-            cleanedData[plan][feature] = features[feature]
+          const val = features[feature]
+          if (isLegacySpecializationKey(feature, val)) return
+          if (Array.isArray(val) && val.length > 0) {
+            cleanedData[plan][feature] = val
           }
         })
       })
@@ -434,12 +474,12 @@ const FeatureManagement = () => {
     dangerHover: '#dc2626',
     radius: '12px',
     shadow: '0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03)',
-    shadowHover: '0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05)'
+    shadowHover: '0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05)',
   }
 
   return (
     <>
-    <style>{`
+      <style>{`
       .premium-btn {
         transition: all 0.2s ease-in-out;
         box-shadow: 0 2px 4px rgba(30, 58, 138, 0.2);
@@ -488,332 +528,415 @@ const FeatureManagement = () => {
         outline: none;
       }
     `}</style>
-    <div
-      style={{
-        padding: '28px',
-        backgroundColor: t.background,
-        borderRadius: t.radius,
-        boxShadow: t.shadow,
-        fontFamily: "'Inter', sans-serif"
-      }}
-    >
-      <ToastContainer position="top-right" />
       <div
         style={{
+          padding: '24px 28px',
+          backgroundColor: t.background,
+          borderRadius: t.radius,
+          boxShadow: t.shadow,
+          fontFamily: "'Inter', sans-serif",
+          height: 'calc(100vh - 105px)',
           display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          marginBottom: '24px',
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '20px' }}>
-          <h4 style={{ color: t.primary, margin: 0, fontWeight: '700' }}>
-            Plan Permissions Management
-          </h4>
-          {autoSaving && (
-            <span style={{ fontSize: '12px', color: t.textMuted, fontWeight: '600' }}>
-              Saving…
-            </span>
-          )}
-        </div>
-        <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
-          {!isEditMode || hasChanges || isEditing ? (
-            <>
-              {isEditMode && (hasChanges || isEditing) && (
-                <button
-                  type="button"
-                  onClick={handleCancel}
-                  className="btn btn-outline-secondary premium-btn"
-                  style={{ borderRadius: '8px', fontWeight: '500' }}
-                >
-                  Cancel
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={handleSave}
-                disabled={loading}
-                className="btn btn-primary premium-btn"
-                style={{ 
-                  backgroundColor: t.success, 
-                  borderColor: t.success, 
-                  borderRadius: '8px', 
-                  fontWeight: '600',
-                  padding: '8px 20px'
-                }}
-              >
-                {loading ? 'Saving...' : 'Save Permissions'}
-              </button>
-            </>
-          ) : (
-            <button
-              type="button"
-              onClick={handleEdit}
-              className="btn btn-primary premium-btn"
-              style={{ 
-                backgroundColor: t.primary, 
-                borderColor: t.primary, 
-                borderRadius: '8px', 
-                fontWeight: '600',
-                padding: '8px 20px'
-              }}
-            >
-              Edit Permissions
-            </button>
-          )}
-        </div>
-      </div>
-
-      <div
-        style={{
-          display: 'flex',
-          gap: '24px',
-          border: `1px solid ${t.border}`,
-          borderRadius: '16px',
+          flexDirection: 'column',
           overflow: 'hidden',
-          backgroundColor: t.surface,
-          boxShadow: '0 1px 2px rgba(0,0,0,0.02)'
         }}
       >
-        {/* Sidebar List of Plans */}
         <div
           style={{
-            width: '280px',
-            backgroundColor: '#f8fafc',
-            borderRight: `1px solid ${t.border}`,
-            height: '700px',
             display: 'flex',
-            flexDirection: 'column',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            marginBottom: '20px',
+            flexShrink: 0,
           }}
         >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '20px' }}>
+            <h4 style={{ color: t.primary, margin: 0, fontWeight: '700' }}>
+              Subscription & Permissions Management
+            </h4>
+            {autoSaving && (
+              <span style={{ fontSize: '12px', color: t.textMuted, fontWeight: '600' }}>
+                Saving…
+              </span>
+            )}
+          </div>
+          <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
+            {!isEditMode || hasChanges || isEditing ? (
+              <>
+                {isEditMode && (hasChanges || isEditing) && (
+                  <button
+                    type="button"
+                    onClick={handleCancel}
+                    className="btn btn-outline-secondary premium-btn"
+                    style={{ borderRadius: '8px', fontWeight: '500' }}
+                  >
+                    Cancel
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={handleSave}
+                  disabled={loading}
+                  className="btn btn-primary premium-btn"
+                  style={{
+                    backgroundColor: t.success,
+                    borderColor: t.success,
+                    borderRadius: '8px',
+                    fontWeight: '600',
+                    padding: '8px 20px',
+                  }}
+                >
+                  {loading ? 'Saving...' : 'Save Permissions'}
+                </button>
+              </>
+            ) : (
+              <button
+                type="button"
+                onClick={handleEdit}
+                className="btn btn-primary premium-btn"
+                style={{
+                  backgroundColor: t.primary,
+                  borderColor: t.primary,
+                  borderRadius: '8px',
+                  fontWeight: '600',
+                  padding: '8px 20px',
+                }}
+              >
+                Edit Permissions
+              </button>
+            )}
+          </div>
+        </div>
+
+        <div
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            flex: 1,
+            minHeight: 0,
+            border: `1px solid ${t.border}`,
+            borderRadius: '16px',
+            overflow: 'hidden',
+            backgroundColor: t.surface,
+            boxShadow: '0 1px 2px rgba(0,0,0,0.02)',
+          }}
+        >
+          {/* Top Horizontal Plan Tabs (Fixed) */}
           <div
             style={{
-              padding: '24px 20px',
-              backgroundColor: '#f1f5f9',
+              backgroundColor: '#f8fafc',
               borderBottom: `1px solid ${t.border}`,
+              padding: '12px 24px 0',
+              flexShrink: 0,
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              flexWrap: 'wrap',
+              gap: '12px',
             }}
           >
-            <div style={{ fontWeight: '800', color: '#0f172a', fontSize: '18px', letterSpacing: '-0.5px' }}>
-              Subscription Plans
+            <div
+              style={{
+                display: 'flex',
+                gap: '8px',
+                flexWrap: 'wrap',
+              }}
+            >
+              {plans.map((plan) => {
+                const isSelected = activePlanTab === plan
+                return (
+                  <button
+                    key={plan}
+                    type="button"
+                    className={`plan-tab ${isSelected ? 'active-tab' : ''}`}
+                    onClick={() => setActivePlanTab(plan)}
+                    style={{
+                      padding: '12px 22px',
+                      cursor: 'pointer',
+                      backgroundColor: isSelected ? t.surface : 'transparent',
+                      border: `1px solid ${isSelected ? t.border : 'transparent'}`,
+                      borderBottom: isSelected ? `3px solid ${t.primary}` : '3px solid transparent',
+                      borderTopLeftRadius: '10px',
+                      borderTopRightRadius: '10px',
+                      fontSize: '14px',
+                      fontWeight: isSelected ? '700' : '600',
+                      color: isSelected ? t.primary : t.textMuted,
+                      marginBottom: '-1px',
+                    }}
+                  >
+                    {getPlanLabel(plan)}
+                  </button>
+                )
+              })}
             </div>
-            <div style={{ color: t.textMuted, fontSize: '13px', marginTop: '6px', fontWeight: '500' }}>
+
+            <div
+              style={{
+                color: t.textMuted,
+                fontSize: '12.5px',
+                fontWeight: '500',
+                paddingBottom: '10px',
+              }}
+            >
               Select a plan to configure permissions
             </div>
           </div>
 
-          <div style={{ flex: 1, overflowY: 'auto' }}>
-            {plans.map((plan) => {
-              const isSelected = activePlanTab === plan
-              return (
-                <div
-                  key={plan}
-                  className={`plan-tab ${isSelected ? 'active-tab' : ''}`}
-                  onClick={() => setActivePlanTab(plan)}
-                  style={{
-                    padding: '18px 24px',
-                    cursor: 'pointer',
-                    backgroundColor: isSelected ? t.surface : 'transparent',
-                    borderLeft: `4px solid ${isSelected ? t.primary : 'transparent'}`,
-                    borderBottom: `1px solid ${t.border}`,
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                  }}
-                >
-                  <span
-                    style={{
-                      fontSize: '15px',
-                      fontWeight: isSelected ? '700' : '600',
-                      color: isSelected ? t.primary : t.textMuted,
-                    }}
-                  >
-                    {plan} Plan
-                  </span>
-                  <ChevronRight size={18} color={isSelected ? t.primary : '#cbd5e1'} style={{ transform: isSelected ? 'translateX(2px)' : 'none', transition: 'all 0.2s' }} />
-                </div>
-              )
-            })}
-          </div>
-        </div>
-
-        {/* Main Permission Area */}
-        <div
-          style={{
-            flex: 1,
-            padding: '32px 40px',
-            backgroundColor: t.surface,
-            height: '700px',
-            overflowY: 'auto',
-          }}
-        >
+          {/* Main Permission Area (Bottom Full Width) */}
           <div
             style={{
+              flex: 1,
+              minHeight: 0,
               display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              marginBottom: '32px',
-              borderBottom: `2px solid #f1f5f9`,
-              paddingBottom: '20px',
+              flexDirection: 'column',
+              overflow: 'hidden',
+              backgroundColor: t.surface,
             }}
           >
-            <div style={{ fontSize: '24px', fontWeight: '800', color: '#0f172a', letterSpacing: '-0.5px' }}>
-              {activePlanTab} Permissions
-            </div>
-
-            <div style={{ display: 'flex', gap: '12px' }}>
-              <input
-                type="text"
-                placeholder="New Feature (e.g. Settings)"
-                value={newFeatureName}
-                onChange={(e) => setNewFeatureName(e.target.value)}
-                className="form-control smooth-input"
-                style={{ width: '240px', borderRadius: '8px', border: `1px solid ${t.border}`, padding: '10px 16px' }}
-                disabled={!isEditing && isEditMode}
-              />
-              <button
-                className="btn btn-primary premium-btn"
-                onClick={handleAddFeature}
-                disabled={!isEditing && isEditMode}
-                style={{ backgroundColor: '#8b5cf6', borderColor: '#8b5cf6', borderRadius: '8px', fontWeight: '600', padding: '0 20px' }}
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                flexWrap: 'wrap',
+                gap: '16px',
+                padding: '22px 32px 18px',
+                borderBottom: `2px solid #f1f5f9`,
+                flexShrink: 0,
+              }}
+            >
+              <div
+                style={{
+                  fontSize: '22px',
+                  fontWeight: '800',
+                  color: '#0f172a',
+                  letterSpacing: '-0.5px',
+                }}
               >
-                + Add
-              </button>
-            </div>
-          </div>
-
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-            {currentFeatures.length === 0 ? (
-              <div style={{ textAlign: 'center', padding: '40px', color: t.textMuted }}>
-                No features defined yet. Add a new feature above.
+                {getPlanLabel(activePlanTab)} Permissions
               </div>
-            ) : (
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '16px' }}>
-                {currentFeatures.map((feature) => {
-                  const planPermissions = fullPermissionsData[activePlanTab]?.[feature] || []
-                  const allSelected = planPermissions.length === availableActions.length
 
-                  return (
-                    <div
-                      key={feature}
-                      className="feature-card"
-                      style={{
-                        padding: '16px',
-                        border: `1px solid ${t.border}`,
-                        borderRadius: '12px',
-                        backgroundColor: '#ffffff',
-                        boxShadow: '0 1px 3px rgba(0,0,0,0.02)',
-                        display: 'flex',
-                        flexDirection: 'column'
-                      }}
-                    >
-                      <div
-                        style={{
-                          display: 'flex',
-                          justifyContent: 'space-between',
-                          alignItems: 'center',
-                          marginBottom: '16px',
-                          paddingBottom: '12px',
-                          borderBottom: '1px solid #f1f5f9'
-                        }}
-                      >
-                        <div style={{ fontSize: '15px', fontWeight: '700', color: '#1e293b', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '100px' }} title={feature}>
-                          {feature}
-                        </div>
+              <div style={{ display: 'flex', gap: '12px' }}>
+                <input
+                  type="text"
+                  placeholder="New Feature (e.g. Settings)"
+                  value={newFeatureName}
+                  onChange={(e) => setNewFeatureName(e.target.value)}
+                  className="form-control smooth-input"
+                  style={{
+                    width: '240px',
+                    borderRadius: '8px',
+                    border: `1px solid ${t.border}`,
+                    padding: '10px 16px',
+                  }}
+                  disabled={!isEditing && isEditMode}
+                />
+                <button
+                  className="btn btn-primary premium-btn"
+                  onClick={handleAddFeature}
+                  disabled={!isEditing && isEditMode}
+                  style={{
+                    backgroundColor: '#8b5cf6',
+                    borderColor: '#8b5cf6',
+                    borderRadius: '8px',
+                    fontWeight: '600',
+                    padding: '0 20px',
+                  }}
+                >
+                  + Add
+                </button>
+              </div>
+            </div>
 
-                        <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
-                          <label
+            {/* Scrollable Permissions Body */}
+            <div
+              style={{
+                flex: 1,
+                minHeight: 0,
+                overflowY: 'auto',
+                padding: '24px 32px 32px',
+              }}
+            >
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+                {currentFeatures.length === 0 ? (
+                  <div style={{ textAlign: 'center', padding: '40px', color: t.textMuted }}>
+                    No features defined yet. Add a new feature above.
+                  </div>
+                ) : (
+                  <div
+                    style={{
+                      display: 'grid',
+                      gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))',
+                      gap: '16px',
+                    }}
+                  >
+                    {currentFeatures.map((feature) => {
+                      const planPermissions = fullPermissionsData[activePlanTab]?.[feature] || []
+                      const allSelected = planPermissions.length === availableActions.length
+
+                      return (
+                        <div
+                          key={feature}
+                          className="feature-card"
+                          style={{
+                            padding: '16px',
+                            border: `1px solid ${t.border}`,
+                            borderRadius: '12px',
+                            backgroundColor: '#ffffff',
+                            boxShadow: '0 1px 3px rgba(0,0,0,0.02)',
+                            display: 'flex',
+                            flexDirection: 'column',
+                            justifyContent: 'space-between',
+                          }}
+                        >
+                          <div
                             style={{
-                              fontSize: '12px',
-                              color: t.textMuted,
                               display: 'flex',
-                              alignItems: 'center',
-                              gap: '6px',
-                              cursor: isEditing || !isEditMode ? 'pointer' : 'not-allowed',
-                              margin: 0,
-                              fontWeight: '500'
+                              justifyContent: 'space-between',
+                              alignItems: 'flex-start',
+                              gap: '10px',
+                              marginBottom: '16px',
+                              paddingBottom: '12px',
+                              borderBottom: '1px solid #f1f5f9',
                             }}
                           >
-                            <input
-                              type="checkbox"
-                              checked={allSelected}
-                              onChange={() => toggleAllActionsForFeature(activePlanTab, feature)}
-                              disabled={!isEditing && isEditMode}
-                              className="custom-checkbox"
-                            />
-                            All
-                          </label>
-                          <button
-                            className="delete-btn"
-                            onClick={() => handleDeleteFeature(feature)}
-                            disabled={!isEditing && isEditMode}
-                            style={{
-                              border: 'none',
-                              background: 'transparent',
-                              color: !isEditing && isEditMode ? '#fca5a5' : t.dangerHover,
-                              cursor: !isEditing && isEditMode ? 'not-allowed' : 'pointer',
-                              display: 'flex',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                              padding: '4px'
-                            }}
-                            title="Delete Feature from all plans"
-                          >
-                            <Trash2 size={16} />
-                          </button>
-                        </div>
-                      </div>
-
-                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '12px' }}>
-                        {availableActions.map((action) => {
-                          const isChecked = planPermissions.includes(action)
-                          return (
-                            <label
-                              key={action}
+                            <div
                               style={{
-                                fontSize: '13px',
-                                color: isChecked ? '#0f172a' : t.textMuted,
+                                fontSize: '15px',
+                                fontWeight: '700',
+                                color: '#1e293b',
+                                lineHeight: '1.35',
+                                wordBreak: 'break-word',
+                                flex: 1,
+                                minWidth: 0,
+                              }}
+                              title={feature}
+                            >
+                              {feature}
+                            </div>
+
+                            <div
+                              style={{
                                 display: 'flex',
+                                gap: '10px',
                                 alignItems: 'center',
-                                gap: '8px',
-                                cursor: isEditing || !isEditMode ? 'pointer' : 'not-allowed',
-                                margin: 0,
-                                fontWeight: isChecked ? '600' : '500',
-                                transition: 'color 0.2s'
+                                flexShrink: 0,
                               }}
                             >
-                              <input
-                                type="checkbox"
-                                checked={isChecked}
-                                onChange={() => togglePermission(activePlanTab, feature, action)}
+                              <label
+                                style={{
+                                  fontSize: '12px',
+                                  color: t.textMuted,
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  gap: '6px',
+                                  cursor: isEditing || !isEditMode ? 'pointer' : 'not-allowed',
+                                  margin: 0,
+                                  fontWeight: '500',
+                                }}
+                              >
+                                <input
+                                  type="checkbox"
+                                  checked={allSelected}
+                                  onChange={() =>
+                                    toggleAllActionsForFeature(activePlanTab, feature)
+                                  }
+                                  disabled={!isEditing && isEditMode}
+                                  className="custom-checkbox"
+                                />
+                                All
+                              </label>
+                              <button
+                                className="delete-btn"
+                                onClick={() => handleDeleteFeature(feature)}
                                 disabled={!isEditing && isEditMode}
-                                className="custom-checkbox"
-                                style={{ width: '16px', height: '16px' }}
-                              />
-                              <span style={{ textTransform: 'capitalize' }}>{action}</span>
-                            </label>
-                          )
-                        })}
-                      </div>
-                    </div>
-                  )
-                })}
+                                style={{
+                                  border: 'none',
+                                  background: 'transparent',
+                                  color: !isEditing && isEditMode ? '#fca5a5' : t.dangerHover,
+                                  cursor: !isEditing && isEditMode ? 'not-allowed' : 'pointer',
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  justifyContent: 'center',
+                                  padding: '4px',
+                                }}
+                                title="Delete Feature from all plans"
+                              >
+                                <Trash2 size={16} />
+                              </button>
+                            </div>
+                          </div>
+
+                          <div
+                            style={{
+                              display: 'grid',
+                              gridTemplateColumns: 'repeat(2, 1fr)',
+                              gap: '12px',
+                            }}
+                          >
+                            {availableActions.map((action) => {
+                              const isChecked = planPermissions.includes(action)
+                              return (
+                                <label
+                                  key={action}
+                                  style={{
+                                    fontSize: '13px',
+                                    color: isChecked ? '#0f172a' : t.textMuted,
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    gap: '8px',
+                                    cursor: isEditing || !isEditMode ? 'pointer' : 'not-allowed',
+                                    margin: 0,
+                                    fontWeight: isChecked ? '600' : '500',
+                                    transition: 'color 0.2s',
+                                  }}
+                                >
+                                  <input
+                                    type="checkbox"
+                                    checked={isChecked}
+                                    onChange={() =>
+                                      togglePermission(activePlanTab, feature, action)
+                                    }
+                                    disabled={!isEditing && isEditMode}
+                                    className="custom-checkbox"
+                                    style={{ width: '16px', height: '16px' }}
+                                  />
+                                  <span style={{ textTransform: 'capitalize' }}>{action}</span>
+                                </label>
+                              )
+                            })}
+                          </div>
+                        </div>
+                      )
+                    })}
+                  </div>
+                )}
               </div>
-            )}
+
+              {/* ─── Specialization & SOAP Notes Permissions ─────────────────────── */}
+              <SpecializationPermissionsSection
+                value={fullPermissionsData[activePlanTab] || {}}
+                onChange={handleSpecializationChange}
+                onCatalogLoaded={(keys) => setSpecializationKeySet(keys)}
+                disabled={!isEditing && isEditMode}
+                title="Specialization & SOAP Notes Permissions"
+                subtitle={`Configure specializations and individual SOAP assessment questions for ${getPlanLabel(activePlanTab)}.`}
+              />
+            </div>
           </div>
         </div>
-      </div>
 
-      <ConfirmationModal
-        isVisible={deleteModalVisible}
-        message={`Are you sure you want to delete the feature '${featureToDelete}' from the ${activePlanTab} plan?`}
-        onConfirm={confirmDeleteFeature}
-        onCancel={() => {
-          setDeleteModalVisible(false)
-          setFeatureToDelete('')
-        }}
-        confirmDisabled={deleting}
-      />
-    </div>
+        <ConfirmationModal
+          isVisible={deleteModalVisible}
+          message={`Are you sure you want to delete the feature '${featureToDelete}' from the ${activePlanTab} plan?`}
+          onConfirm={confirmDeleteFeature}
+          onCancel={() => {
+            setDeleteModalVisible(false)
+            setFeatureToDelete('')
+          }}
+          confirmDisabled={deleting}
+        />
+      </div>
     </>
   )
 }

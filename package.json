@@ -46,7 +46,7 @@
     "react-router-dom": "^6.26.2",
     "react-select": "^5.10.2",
     "react-spinners": "^0.17.0",
-    "react-toastify": "^10.0.6",
+    "react-toastify": "^11.1.0",
     "redux": "5.0.1",
     "simplebar-react": "^3.2.6",
     "toast": "^0.5.4",

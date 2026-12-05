@@ -42,6 +42,10 @@ export function attachInterceptors(getAuthToken) {
       return new Promise(() => {}) // pending promise so app stops executing
     }
 
+    if (error.config?.silent || error.config?.skipToast) {
+      return Promise.reject(error)
+    }
+
     if (!navigator.onLine) {
       toast.error('No internet connection.')
       return Promise.reject(error)
@@ -54,7 +58,7 @@ export function attachInterceptors(getAuthToken) {
       // window.location.href = '/login'
     } else if (error.response?.data?.message) {
       toast.error(error.response.data.message)
-    } else {
+    } else if (status !== 404) {
       toast.error('Request failed.')
     }
     return Promise.reject(error)

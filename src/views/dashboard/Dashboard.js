@@ -13,7 +13,7 @@ import {
   CBadge,
 } from '@coreui/react'
 import { CChart } from '@coreui/react-chartjs'
-import Logo from '../../assets/images/DermaCareNoBG.png'
+import Logo from '../../assets/images/PhysioEliteLogo.png'
 import {
   Server,
   Building2,

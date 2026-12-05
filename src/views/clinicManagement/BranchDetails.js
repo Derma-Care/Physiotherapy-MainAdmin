@@ -200,8 +200,6 @@ const BranchDetails = () => {
 
   return (
     <div style={{ fontFamily: 'inherit', background: '#f8fafc', padding: '24px', minHeight: '100vh' }}>
-      <ToastContainer />
-
       <style>{`
         .bd-tab {
           padding: 0 0 12px 0; border: none; background: transparent;

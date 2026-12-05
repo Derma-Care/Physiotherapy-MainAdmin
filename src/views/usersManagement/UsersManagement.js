@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import Logo from '../../assets/images/DermaCareNoBG.png'
+import Logo from '../../assets/images/PhysioEliteLogo.png'
 import Pagination from '../../Utils/Pagination'
 import {
   CTable,

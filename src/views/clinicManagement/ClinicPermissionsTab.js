@@ -4,6 +4,11 @@ import { BASE_URL, MainAdmin_URL } from '../../baseUrl'
 import { fetchBranchById } from './AddBranchAPI'
 import { toast } from 'react-toastify'
 import { Save, Edit2, X } from 'lucide-react'
+import SpecializationPermissionsSection, {
+  buildSpecializationKeySet,
+  fetchSpecializationCatalog,
+  isLegacySpecializationKey,
+} from '../FeatureManagement/SpecializationPermissionsSection'
 
 const t = {
   primary: '#1a3a6b',
@@ -46,6 +51,7 @@ const ClinicPermissionsTab = ({ clinicData, selectedPlan, fetchClinicDetails }) 
   const [isEditing, setIsEditing] = useState(false)
   const [newFeatureInput, setNewFeatureInput] = useState('')
   const [saving, setSaving] = useState(false)
+  const [specializationKeySet, setSpecializationKeySet] = useState(new Set())
 
   // The plan this clinic is actually subscribed to — drives which slice of the
   // master permissions template we pull from getAllPermisssions.
@@ -93,7 +99,10 @@ const ClinicPermissionsTab = ({ clinicData, selectedPlan, fetchClinicDetails }) 
   // payload / snapshots, never to drive what's rendered while editing.
   const sanitizePermissions = (perms) =>
     Object.fromEntries(
-      Object.entries(perms || {}).filter(([, actions]) => Array.isArray(actions) && actions.length > 0),
+      Object.entries(perms || {}).filter(
+        ([key, val]) =>
+          !isLegacySpecializationKey(key, val) && Array.isArray(val) && val.length > 0,
+      ),
     )
 
   // Pulls the master permissions record's id (whatever key the backend uses)
@@ -134,7 +143,9 @@ const ClinicPermissionsTab = ({ clinicData, selectedPlan, fetchClinicDetails }) 
       )
 
       if (missingFeatures.length === 0) {
-        console.log(`[ClinicPermissionsTab] No new features to register in Feature Management for plan "${plan}".`)
+        console.log(
+          `[ClinicPermissionsTab] No new features to register in Feature Management for plan "${plan}".`,
+        )
         return
       }
 
@@ -153,10 +164,9 @@ const ClinicPermissionsTab = ({ clinicData, selectedPlan, fetchClinicDetails }) 
 
       if (masterId) {
         const planId = PLAN_ID_MAP[plan] || 1
-        await axios.put(
-          `${MainAdmin_URL}/updatePermissionsByIdAndPlaneId/${masterId}/${planId}`,
-          { permissions: { [plan]: updatedPlanFeatures } },
-        )
+        await axios.put(`${MainAdmin_URL}/updatePermissionsByIdAndPlaneId/${masterId}/${planId}`, {
+          permissions: { [plan]: updatedPlanFeatures },
+        })
       } else {
         // No master permissions record exists yet at all — create one,
         // seeding every known plan so the shape matches what
@@ -168,13 +178,19 @@ const ClinicPermissionsTab = ({ clinicData, selectedPlan, fetchClinicDetails }) 
         await axios.post(`${MainAdmin_URL}/createPermissions`, { permissions: seededPermissions })
       }
     } catch (error) {
-      console.error('[ClinicPermissionsTab] Failed to register new feature(s) in Feature Management (clinic save is unaffected)', error)
+      console.error(
+        '[ClinicPermissionsTab] Failed to register new feature(s) in Feature Management (clinic save is unaffected)',
+        error,
+      )
     }
   }
 
   useEffect(() => {
     const loadPermissions = async () => {
-      console.log('[ClinicPermissionsTab] loadPermissions triggered — selectedPlan prop:', selectedPlan)
+      console.log(
+        '[ClinicPermissionsTab] loadPermissions triggered — selectedPlan prop:',
+        selectedPlan,
+      )
 
       if (!clinicData) {
         console.log('[ClinicPermissionsTab] No clinicData yet — clearing state.')
@@ -193,15 +209,25 @@ const ClinicPermissionsTab = ({ clinicData, selectedPlan, fetchClinicDetails }) 
       const savedPlan = clinicData.subscription || ''
       // The plan we should render permissions FOR. Prefer the live, unsaved
       // selection (selectedPlan) if one was passed in.
-      const planToRender = selectedPlan !== undefined ? (selectedPlan || '') : savedPlan
+      const planToRender = selectedPlan !== undefined ? selectedPlan || '' : savedPlan
 
-      console.log('[ClinicPermissionsTab] savedPlan (on clinic record):', savedPlan, '| planToRender:', planToRender)
+      console.log(
+        '[ClinicPermissionsTab] savedPlan (on clinic record):',
+        savedPlan,
+        '| planToRender:',
+        planToRender,
+      )
 
       setIsPreviewingUnsavedPlan(Boolean(planToRender) && planToRender !== savedPlan)
 
       if (!clinicId) {
-        console.warn('[ClinicPermissionsTab] No clinicId found — falling back to clinicData.permissions only, no plan template merge.')
-        const fallback = clinicData.permissions && Object.keys(clinicData.permissions).length > 0 ? clinicData.permissions : {}
+        console.warn(
+          '[ClinicPermissionsTab] No clinicId found — falling back to clinicData.permissions only, no plan template merge.',
+        )
+        const fallback =
+          clinicData.permissions && Object.keys(clinicData.permissions).length > 0
+            ? clinicData.permissions
+            : {}
         setPermissions(fallback)
         setFeatureList(Object.keys(fallback))
         setOriginalPermissions(fallback)
@@ -220,7 +246,10 @@ const ClinicPermissionsTab = ({ clinicData, selectedPlan, fetchClinicDetails }) 
               : Array.isArray(branchRes?.data)
                 ? branchRes.data
                 : []
-            const match = branches.find((b) => b.branchName === clinicData.branch || b.branchName === clinicData.branch.trim())
+            const match = branches.find(
+              (b) =>
+                b.branchName === clinicData.branch || b.branchName === clinicData.branch.trim(),
+            )
             branchId = match?.branchId
           } catch (error) {
             console.error('Failed to derive branchId from clinic branch name', error)
@@ -231,8 +260,13 @@ const ClinicPermissionsTab = ({ clinicData, selectedPlan, fetchClinicDetails }) 
       }
 
       if (!branchId) {
-        console.warn('[ClinicPermissionsTab] No branchId resolved — falling back to clinicData.permissions only, no plan template merge.')
-        const fallback = clinicData.permissions && Object.keys(clinicData.permissions).length > 0 ? clinicData.permissions : {}
+        console.warn(
+          '[ClinicPermissionsTab] No branchId resolved — falling back to clinicData.permissions only, no plan template merge.',
+        )
+        const fallback =
+          clinicData.permissions && Object.keys(clinicData.permissions).length > 0
+            ? clinicData.permissions
+            : {}
         setPermissions(fallback)
         setFeatureList(Object.keys(fallback))
         setOriginalPermissions(fallback)
@@ -247,15 +281,17 @@ const ClinicPermissionsTab = ({ clinicData, selectedPlan, fetchClinicDetails }) 
         //    so it's never blown away by edits made in Feature Management).
         const clinicRes = await axios.get(`${BASE_URL}/admin/getClinicById/${clinicId}`)
         const clinicBody = clinicRes?.data?.data ?? clinicRes?.data ?? {}
-        const clinicPermissions = clinicBody.permissions && typeof clinicBody.permissions === 'object'
-          ? clinicBody.permissions
-          : {}
+        const clinicPermissions =
+          clinicBody.permissions && typeof clinicBody.permissions === 'object'
+            ? clinicBody.permissions
+            : {}
 
         // Use the live/unsaved plan for the template if provided, otherwise
         // fall back to whatever the freshly-fetched record says.
-        const plan = selectedPlan !== undefined
-          ? (selectedPlan || '')
-          : (clinicBody.subscription || clinicData.subscription || '')
+        const plan =
+          selectedPlan !== undefined
+            ? selectedPlan || ''
+            : clinicBody.subscription || clinicData.subscription || ''
         setActivePlan(plan)
 
         // The plan actually saved on the clinic record — use the freshest
@@ -272,10 +308,14 @@ const ClinicPermissionsTab = ({ clinicData, selectedPlan, fetchClinicDetails }) 
         setIsPreviewingUnsavedPlan(Boolean(plan) && !isShowingSavedPlan)
 
         console.log(
-          '[ClinicPermissionsTab] Resolved plan to render:', plan,
-          '| is a KNOWN_PLAN:', KNOWN_PLANS.includes(plan),
-          '| trueSavedPlan:', trueSavedPlan,
-          '| isShowingSavedPlan:', isShowingSavedPlan,
+          '[ClinicPermissionsTab] Resolved plan to render:',
+          plan,
+          '| is a KNOWN_PLAN:',
+          KNOWN_PLANS.includes(plan),
+          '| trueSavedPlan:',
+          trueSavedPlan,
+          '| isShowingSavedPlan:',
+          isShowingSavedPlan,
         )
 
         // 2. Pull the master template for exactly this plan from the SAME
@@ -327,35 +367,44 @@ const ClinicPermissionsTab = ({ clinicData, selectedPlan, fetchClinicDetails }) 
         //    list, entirely unchecked — never merged with clinicPermissions.
         //    The clinicPermissions merge only runs once the plan being
         //    shown is the plan that's actually saved.
+        let specKeys = specializationKeySet
+        try {
+          const catalog = await fetchSpecializationCatalog(false)
+          specKeys = buildSpecializationKeySet(catalog)
+          setSpecializationKeySet(specKeys)
+        } catch (specErr) {
+          console.warn(
+            '[ClinicPermissionsTab] Could not fetch specialization catalog for filtering',
+            specErr,
+          )
+        }
+
         const merged = {}
 
         if (plan && KNOWN_PLANS.includes(plan)) {
           if (isShowingSavedPlan) {
             // Start with the features currently configured in Feature Management.
             Object.keys(planTemplate).forEach((feature) => {
-              // IMPORTANT:
-              // If this clinic already has its own saved permission,
-              // ALWAYS keep the clinic's saved actions.
-              //
-              // Feature Management changes must NOT overwrite them.
+              if (
+                isLegacySpecializationKey(feature, planTemplate[feature]) ||
+                !Array.isArray(planTemplate[feature])
+              )
+                return
               if (Object.prototype.hasOwnProperty.call(clinicPermissions, feature)) {
                 merged[feature] = Array.isArray(clinicPermissions[feature])
                   ? [...clinicPermissions[feature]]
                   : []
+              } else if (specKeys.has(feature)) {
+                // Specialization or SOAP field enabled in the plan template:
+                // inherit the plan's actions if clinic hasn't overridden it yet.
+                merged[feature] = [...planTemplate[feature]]
               } else {
-                // New feature added in Feature Management:
-                // show it unchecked for this clinic.
                 merged[feature] = []
               }
             })
 
-            // IMPORTANT:
-            // Keep previously saved clinic features even if they were later
-            // changed/removed in Feature Management.
-            //
-            // This prevents Feature Management changes from automatically
-            // changing existing clinic permissions.
             Object.keys(clinicPermissions).forEach((feature) => {
+              if (isLegacySpecializationKey(feature, clinicPermissions[feature])) return
               if (!Object.prototype.hasOwnProperty.call(merged, feature)) {
                 merged[feature] = Array.isArray(clinicPermissions[feature])
                   ? [...clinicPermissions[feature]]
@@ -363,13 +412,13 @@ const ClinicPermissionsTab = ({ clinicData, selectedPlan, fetchClinicDetails }) 
               }
             })
           } else {
-            // Previewing an unsaved plan change: show ONLY this plan's own
-            // template, entirely unchecked. Do NOT merge in clinicPermissions
-            // here — those actions were granted against the plan that's
-            // actually saved, and have no bearing on a plan the user has
-            // only tentatively selected.
             Object.keys(planTemplate).forEach((feature) => {
-              merged[feature] = []
+              if (
+                isLegacySpecializationKey(feature, planTemplate[feature]) ||
+                !Array.isArray(planTemplate[feature])
+              )
+                return
+              merged[feature] = specKeys.has(feature) ? [...planTemplate[feature]] : []
             })
             console.log(
               `[ClinicPermissionsTab] Previewing unsaved plan "${plan}" (saved plan is "${trueSavedPlan}") — ` +
@@ -377,17 +426,24 @@ const ClinicPermissionsTab = ({ clinicData, selectedPlan, fetchClinicDetails }) 
             )
           }
         } else {
-          // No subscription plan:
-          // show the clinic's saved permissions exactly as they are.
           Object.keys(clinicPermissions).forEach((feature) => {
+            if (isLegacySpecializationKey(feature, clinicPermissions[feature])) return
             merged[feature] = Array.isArray(clinicPermissions[feature])
               ? [...clinicPermissions[feature]]
               : []
           })
         }
 
-        const featureNames = Object.keys(merged)
-        console.log(`[ClinicPermissionsTab] Final merged feature list for UI (scoped to "${plan || '(no plan)'}"):`, merged)
+        const featureNames = Object.keys(merged).filter(
+          (feature) =>
+            !specKeys.has(feature) &&
+            !isLegacySpecializationKey(feature, merged[feature]) &&
+            Array.isArray(merged[feature]),
+        )
+        console.log(
+          `[ClinicPermissionsTab] Final merged feature list for UI (scoped to "${plan || '(no plan)'}"):`,
+          merged,
+        )
 
         setPermissions(merged)
         setFeatureList(featureNames)
@@ -395,7 +451,10 @@ const ClinicPermissionsTab = ({ clinicData, selectedPlan, fetchClinicDetails }) 
         setOriginalFeatureList(featureNames)
       } catch (error) {
         console.error('[ClinicPermissionsTab] Failed to load clinic permissions', error)
-        const fallback = clinicData.permissions && Object.keys(clinicData.permissions).length > 0 ? clinicData.permissions : {}
+        const fallback =
+          clinicData.permissions && Object.keys(clinicData.permissions).length > 0
+            ? clinicData.permissions
+            : {}
         setPermissions(fallback)
         setFeatureList(Object.keys(fallback))
         setOriginalPermissions(fallback)
@@ -414,7 +473,7 @@ const ClinicPermissionsTab = ({ clinicData, selectedPlan, fetchClinicDetails }) 
   // and we never delete its key from permissions.
   const handleFeatureToggle = (feature) => {
     if (!isEditing) return
-    setPermissions(prev => {
+    setPermissions((prev) => {
       const current = prev[feature] || []
       return {
         ...prev,
@@ -427,15 +486,15 @@ const ClinicPermissionsTab = ({ clinicData, selectedPlan, fetchClinicDetails }) 
     const featureName = newFeatureInput?.trim()
     if (!featureName) return
 
-    setFeatureList(prev => (prev.includes(featureName) ? prev : [...prev, featureName]))
-    setPermissions(prev => (prev[featureName] ? prev : { ...prev, [featureName]: [] }))
+    setFeatureList((prev) => (prev.includes(featureName) ? prev : [...prev, featureName]))
+    setPermissions((prev) => (prev[featureName] ? prev : { ...prev, [featureName]: [] }))
     setNewFeatureInput('')
   }
 
   // This actually removes the feature from the tab entirely (not just unchecks it).
   const handleDeleteFeature = (feature) => {
-    setFeatureList(prev => prev.filter(f => f !== feature))
-    setPermissions(prev => {
+    setFeatureList((prev) => prev.filter((f) => f !== feature))
+    setPermissions((prev) => {
       const perms = { ...prev }
       delete perms[feature]
       return perms
@@ -444,10 +503,10 @@ const ClinicPermissionsTab = ({ clinicData, selectedPlan, fetchClinicDetails }) 
 
   const togglePermission = (feature, action) => {
     if (!isEditing) return
-    setPermissions(prev => {
+    setPermissions((prev) => {
       const current = prev[feature] || []
       const next = current.includes(action)
-        ? current.filter(a => a !== action)
+        ? current.filter((a) => a !== action)
         : [...current, action]
       return { ...prev, [feature]: next }
     })
@@ -455,7 +514,7 @@ const ClinicPermissionsTab = ({ clinicData, selectedPlan, fetchClinicDetails }) 
 
   const toggleAllActions = (feature) => {
     if (!isEditing) return
-    setPermissions(prev => {
+    setPermissions((prev) => {
       const current = prev[feature] || []
       const allSelected = current.length === AVAILABLE_ACTIONS.length
       return {
@@ -468,17 +527,25 @@ const ClinicPermissionsTab = ({ clinicData, selectedPlan, fetchClinicDetails }) 
   const resolveBranchId = async (clinicId) => {
     if (!clinicId) return null
 
-    const directBranchId = clinicData?.branchId || clinicData?.branch?.branchId || clinicData?.branch?.id
+    const directBranchId =
+      clinicData?.branchId || clinicData?.branch?.branchId || clinicData?.branch?.id
     if (directBranchId) return directBranchId
 
     const branchCandidates = []
     if (Array.isArray(clinicData?.branches)) branchCandidates.push(...clinicData.branches)
     if (Array.isArray(clinicData?.branchList)) branchCandidates.push(...clinicData.branchList)
-    if (clinicData?.branch && typeof clinicData.branch === 'object' && !Array.isArray(clinicData.branch)) {
+    if (
+      clinicData?.branch &&
+      typeof clinicData.branch === 'object' &&
+      !Array.isArray(clinicData.branch)
+    ) {
       branchCandidates.push(clinicData.branch)
     }
 
-    const branchName = clinicData?.branchName || clinicData?.branch?.branchName || (typeof clinicData.branch === 'string' ? clinicData.branch : '')
+    const branchName =
+      clinicData?.branchName ||
+      clinicData?.branch?.branchName ||
+      (typeof clinicData.branch === 'string' ? clinicData.branch : '')
 
     if (branchCandidates.length > 0) {
       const namedMatch = branchCandidates.find((branch) => {
@@ -491,7 +558,9 @@ const ClinicPermissionsTab = ({ clinicData, selectedPlan, fetchClinicDetails }) 
       }
 
       if (branchCandidates.length === 1) {
-        return branchCandidates[0]?.branchId || branchCandidates[0]?.id || branchCandidates[0]?.branch_id
+        return (
+          branchCandidates[0]?.branchId || branchCandidates[0]?.id || branchCandidates[0]?.branch_id
+        )
       }
     }
 
@@ -537,7 +606,9 @@ const ClinicPermissionsTab = ({ clinicData, selectedPlan, fetchClinicDetails }) 
     // persist permissions against a plan the clinic record doesn't actually
     // have saved yet.
     if (isPreviewingUnsavedPlan) {
-      toast.error('Save the subscription plan change in Additional Details before saving permissions.')
+      toast.error(
+        'Save the subscription plan change in Additional Details before saving permissions.',
+      )
       return
     }
 
@@ -552,8 +623,15 @@ const ClinicPermissionsTab = ({ clinicData, selectedPlan, fetchClinicDetails }) 
       // Only send features that actually have at least one action checked.
       const filteredPermissions = sanitizePermissions(permissions)
       const payload = { permissions: filteredPermissions }
-      console.log('[ClinicPermissionsTab] Saving clinic permissions — PUT', `${BASE_URL}/admin/updatePermissions/${clinicId}/${branchId}`, payload)
-      const res = await axios.put(`${BASE_URL}/admin/updatePermissions/${clinicId}/${branchId}`, payload)
+      console.log(
+        '[ClinicPermissionsTab] Saving clinic permissions — PUT',
+        `${BASE_URL}/admin/updatePermissions/${clinicId}/${branchId}`,
+        payload,
+      )
+      const res = await axios.put(
+        `${BASE_URL}/admin/updatePermissions/${clinicId}/${branchId}`,
+        payload,
+      )
       console.log('[ClinicPermissionsTab] Save success — response:', res?.data)
       toast.success('Permissions updated successfully')
 
@@ -571,7 +649,13 @@ const ClinicPermissionsTab = ({ clinicData, selectedPlan, fetchClinicDetails }) 
         fetchClinicDetails()
       }
     } catch (err) {
-      console.error('[ClinicPermissionsTab] Failed to save permissions — status:', err?.response?.status, 'body:', err?.response?.data, err)
+      console.error(
+        '[ClinicPermissionsTab] Failed to save permissions — status:',
+        err?.response?.status,
+        'body:',
+        err?.response?.data,
+        err,
+      )
       toast.error('Failed to save permissions')
     } finally {
       setSaving(false)
@@ -590,11 +674,29 @@ const ClinicPermissionsTab = ({ clinicData, selectedPlan, fetchClinicDetails }) 
 
   return (
     <div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px', marginTop: '6px' }}>
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          marginBottom: '14px',
+          marginTop: '6px',
+        }}
+      >
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          <span style={{ width: '3px', height: '18px', background: '#1a3a6b', borderRadius: '2px', flexShrink: 0 }} />
+          <span
+            style={{
+              width: '3px',
+              height: '18px',
+              background: '#1a3a6b',
+              borderRadius: '2px',
+              flexShrink: 0,
+            }}
+          />
           <div>
-            <span style={{ fontSize: '13px', fontWeight: '700', color: '#0c447c' }}>Permissions</span>
+            <span style={{ fontSize: '13px', fontWeight: '700', color: '#0c447c' }}>
+              Permissions
+            </span>
             {activePlan && (
               <div style={{ fontSize: '11px', color: t.textMuted, marginTop: '2px' }}>
                 For <strong>{activePlan}</strong> Plan
@@ -606,7 +708,9 @@ const ClinicPermissionsTab = ({ clinicData, selectedPlan, fetchClinicDetails }) 
               </div>
             )}
             {isPreviewingUnsavedPlan && (
-              <div style={{ fontSize: '11px', color: '#b45309', marginTop: '2px', fontWeight: '600' }}>
+              <div
+                style={{ fontSize: '11px', color: '#b45309', marginTop: '2px', fontWeight: '600' }}
+              >
                 Previewing unsaved plan change — save it in Additional Details to apply
               </div>
             )}
@@ -617,11 +721,18 @@ const ClinicPermissionsTab = ({ clinicData, selectedPlan, fetchClinicDetails }) 
             <>
               <button
                 style={{
-                  display: 'inline-flex', alignItems: 'center', gap: '6px',
-                  padding: '8px 18px', borderRadius: '8px',
-                  background: '#1a3a6b', color: '#fff', border: 'none',
-                  fontWeight: '600', fontSize: '13px', cursor: saving ? 'not-allowed' : 'pointer',
-                  opacity: saving ? 0.7 : 1
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  padding: '8px 18px',
+                  borderRadius: '8px',
+                  background: '#1a3a6b',
+                  color: '#fff',
+                  border: 'none',
+                  fontWeight: '600',
+                  fontSize: '13px',
+                  cursor: saving ? 'not-allowed' : 'pointer',
+                  opacity: saving ? 0.7 : 1,
                 }}
                 onClick={handleSave}
                 disabled={saving}
@@ -630,11 +741,17 @@ const ClinicPermissionsTab = ({ clinicData, selectedPlan, fetchClinicDetails }) 
               </button>
               <button
                 style={{
-                  display: 'inline-flex', alignItems: 'center', gap: '6px',
-                  padding: '8px 16px', borderRadius: '8px',
-                  background: '#fff', color: '#374151',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  padding: '8px 16px',
+                  borderRadius: '8px',
+                  background: '#fff',
+                  color: '#374151',
                   border: '1.5px solid #e5e7eb',
-                  fontWeight: '600', fontSize: '13px', cursor: 'pointer',
+                  fontWeight: '600',
+                  fontSize: '13px',
+                  cursor: 'pointer',
                 }}
                 onClick={handleCancel}
                 disabled={saving}
@@ -645,10 +762,17 @@ const ClinicPermissionsTab = ({ clinicData, selectedPlan, fetchClinicDetails }) 
           ) : (
             <button
               style={{
-                display: 'inline-flex', alignItems: 'center', gap: '6px',
-                padding: '8px 18px', borderRadius: '8px',
-                background: '#1a3a6b', color: '#fff', border: 'none',
-                fontWeight: '600', fontSize: '13px', cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+                padding: '8px 18px',
+                borderRadius: '8px',
+                background: '#1a3a6b',
+                color: '#fff',
+                border: 'none',
+                fontWeight: '600',
+                fontSize: '13px',
+                cursor: 'pointer',
               }}
               onClick={() => setIsEditing(true)}
             >
@@ -660,37 +784,114 @@ const ClinicPermissionsTab = ({ clinicData, selectedPlan, fetchClinicDetails }) 
 
       <div>
         {!hasPermissions ? (
-          <div style={{ padding: '30px', textAlign: 'center', backgroundColor: t.surface, borderRadius: t.radiusSm, border: `1px dashed ${t.border}`, marginTop: '16px' }}>
-            <div style={{ fontSize: '14px', fontWeight: '600', color: t.textMuted }}>No permissions added yet</div>
-            {isEditing && <div style={{ fontSize: '12px', color: t.textLight, marginTop: '4px' }}>Type a feature name above to add it to this clinic's permissions.</div>}
+          <div
+            style={{
+              padding: '30px',
+              textAlign: 'center',
+              backgroundColor: t.surface,
+              borderRadius: t.radiusSm,
+              border: `1px dashed ${t.border}`,
+              marginTop: '16px',
+            }}
+          >
+            <div style={{ fontSize: '14px', fontWeight: '600', color: t.textMuted }}>
+              No permissions added yet
+            </div>
+            {isEditing && (
+              <div style={{ fontSize: '12px', color: t.textLight, marginTop: '4px' }}>
+                Type a feature name above to add it to this clinic's permissions.
+              </div>
+            )}
           </div>
         ) : (
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '16px', marginTop: '16px' }}>
-            {featureList.map(feature => {
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))',
+              gap: '14px',
+              marginTop: '16px',
+            }}
+          >
+            {featureList.map((feature) => {
               const assignedActions = permissions[feature] || []
               const actionsToRender = AVAILABLE_ACTIONS
 
               const isFeatureChecked = assignedActions.length > 0
-              const allSelected = isFeatureChecked && assignedActions.length === actionsToRender.length
+              const allSelected =
+                isFeatureChecked && assignedActions.length === actionsToRender.length
               return (
-                <div key={feature} style={{ width: '48%', padding: '12px', border: `1px solid ${t.border}`, borderRadius: t.radiusSm, backgroundColor: '#fff' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-                    <label style={{ fontSize: '14px', fontWeight: '700', color: t.text, display: 'flex', alignItems: 'center', gap: '8px', cursor: isEditing ? 'pointer' : 'default', margin: 0 }}>
-                      <input type="checkbox" checked={isFeatureChecked} onChange={() => handleFeatureToggle(feature)} disabled={!isEditing} style={{ accentColor: t.primary, width: '16px', height: '16px' }} />
+                <div
+                  key={feature}
+                  style={{
+                    padding: '12px',
+                    border: `1px solid ${t.border}`,
+                    borderRadius: t.radiusSm,
+                    backgroundColor: '#fff',
+                  }}
+                >
+                  <div
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      marginBottom: '8px',
+                    }}
+                  >
+                    <label
+                      style={{
+                        fontSize: '14px',
+                        fontWeight: '700',
+                        color: t.text,
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '8px',
+                        cursor: isEditing ? 'pointer' : 'default',
+                        margin: 0,
+                      }}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={isFeatureChecked}
+                        onChange={() => handleFeatureToggle(feature)}
+                        disabled={!isEditing}
+                        style={{ accentColor: t.primary, width: '16px', height: '16px' }}
+                      />
                       {feature}
                     </label>
                     {isEditing && (
                       <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                         {isFeatureChecked && (
-                          <label style={{ fontSize: '12px', color: t.textMuted, display: 'flex', alignItems: 'center', gap: '4px', cursor: 'pointer', margin: 0 }}>
-                            <input type="checkbox" checked={allSelected} onChange={() => toggleAllActions(feature)} style={{ accentColor: t.primary }} />
+                          <label
+                            style={{
+                              fontSize: '12px',
+                              color: t.textMuted,
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: '4px',
+                              cursor: 'pointer',
+                              margin: 0,
+                            }}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={allSelected}
+                              onChange={() => toggleAllActions(feature)}
+                              style={{ accentColor: t.primary }}
+                            />
                             Select All
                           </label>
                         )}
                         <button
                           type="button"
                           onClick={() => handleDeleteFeature(feature)}
-                          style={{ background: 'none', border: 'none', color: '#ef4444', cursor: 'pointer', fontSize: '16px', fontWeight: 'bold' }}
+                          style={{
+                            background: 'none',
+                            border: 'none',
+                            color: '#ef4444',
+                            cursor: 'pointer',
+                            fontSize: '16px',
+                            fontWeight: 'bold',
+                          }}
                           title="Remove Feature"
                         >
                           ×
@@ -699,10 +900,29 @@ const ClinicPermissionsTab = ({ clinicData, selectedPlan, fetchClinicDetails }) 
                     )}
                   </div>
                   {isFeatureChecked && (
-                    <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', marginTop: '12px' }}>
-                      {actionsToRender.map(action => (
-                        <label key={action} style={{ fontSize: '12px', color: t.text, display: 'flex', alignItems: 'center', gap: '4px', cursor: isEditing ? 'pointer' : 'default', margin: 0 }}>
-                          <input type="checkbox" checked={assignedActions.includes(action)} onChange={() => togglePermission(feature, action)} disabled={!isEditing} style={{ accentColor: t.primary }} />
+                    <div
+                      style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', marginTop: '12px' }}
+                    >
+                      {actionsToRender.map((action) => (
+                        <label
+                          key={action}
+                          style={{
+                            fontSize: '12px',
+                            color: t.text,
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '4px',
+                            cursor: isEditing ? 'pointer' : 'default',
+                            margin: 0,
+                          }}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={assignedActions.includes(action)}
+                            onChange={() => togglePermission(feature, action)}
+                            disabled={!isEditing}
+                            style={{ accentColor: t.primary }}
+                          />
                           <span style={{ textTransform: 'capitalize' }}>{action}</span>
                         </label>
                       ))}
@@ -713,6 +933,21 @@ const ClinicPermissionsTab = ({ clinicData, selectedPlan, fetchClinicDetails }) 
             })}
           </div>
         )}
+
+        <SpecializationPermissionsSection
+          value={permissions}
+          onChange={(nextPermissions) => {
+            if (!isEditing) return
+            setPermissions(nextPermissions)
+          }}
+          onCatalogLoaded={(keys) => {
+            setSpecializationKeySet(keys)
+            setFeatureList((prev) => prev.filter((f) => !keys.has(f)))
+          }}
+          disabled={!isEditing}
+          title="Specialization & SOAP Notes Permissions"
+          subtitle="Configure specializations and individual SOAP assessment questions permitted for this clinic."
+        />
       </div>
     </div>
   )

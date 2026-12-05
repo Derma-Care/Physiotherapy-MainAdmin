@@ -51,7 +51,7 @@ import {
 const TABS = ['Basic Details', 'Additional Details', 'Branch Details', 'Permissions']
 
 const REQUIRED_BASIC = ['name', 'contactNumber', 'city']
-const OPTIONAL_BASIC = ['hospitalLogo']
+const OPTIONAL_BASIC = ['hospitalLogo', 'clinicOwner']
 
 const REQUIRED_ADDITIONAL = [
   'emailAddress',
@@ -564,8 +564,6 @@ const ClinicDetails = () => {
 
   return (
     <div style={{ fontFamily: 'inherit' }}>
-      <ToastContainer />
-
       <style>{`
         .cd-tab {
           padding: 9px 18px; border: none; background: transparent;
@@ -716,6 +714,18 @@ const ClinicDetails = () => {
                           else if (v.trim().length < 3) setErr('name', 'At least 3 characters')
                           else clearErr('name')
                         }}
+                      />
+                    </Field>
+                  </CCol>
+                  <CCol md={6}>
+                    <Field label="Clinic Owner" error={formErrors.clinicOwner}>
+                      <input
+                        className="cd-input"
+                        style={inp(!!formErrors.clinicOwner, !isEditing)}
+                        value={editableClinicData.clinicOwner || ''}
+                        disabled={!isEditing}
+                        placeholder="Clinic owner name"
+                        onChange={(e) => set('clinicOwner', e.target.value)}
                       />
                     </Field>
                   </CCol>
@@ -1364,7 +1374,7 @@ const ClinicDetails = () => {
                 // Live, unsaved subscription selection from the Additional Details tab.
                 // Lets the Permissions tab preview the new plan's feature template
                 // immediately, without waiting for Save.
-                selectedPlan={editableClinicData.subscription}
+                selectedPlan={editableClinicData?.subscription ?? clinicData?.subscription}
                 fetchClinicDetails={fetchClinicDetails}
               />
             )}

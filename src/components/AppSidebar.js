@@ -1,6 +1,6 @@
 import React from 'react'
 import { useSelector, useDispatch } from 'react-redux'
-import Logo from '../assets/images/DermaLogo.png'
+import Logo from '../assets/images/PhysioEliteLogo.png'
 
 import { CSidebar, CSidebarFooter, CSidebarHeader, CSidebarToggler } from '@coreui/react'
 
@@ -56,7 +56,7 @@ const AppSidebar = () => {
           >
             <img
               src={Logo}
-              alt="Kinetix Wellness Care Logo"
+              alt="PhysioElite Logo"
               style={{
                 width: '70px',
                 height: '70px',

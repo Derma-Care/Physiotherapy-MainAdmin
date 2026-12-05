@@ -24,7 +24,11 @@ import { ToastContainer, toast } from 'react-toastify'
 import 'react-toastify/dist/ReactToastify.css'
 import { getClinicTimings } from './AddClinicAPI'
 import { updateBranchData } from './AddBranchAPI'
-
+import SpecializationPermissionsSection, {
+  buildSpecializationKeySet,
+  fetchSpecializationCatalog,
+  isLegacySpecializationKey,
+} from '../FeatureManagement/SpecializationPermissionsSection'
 
 /* ─── Design tokens ─── */
 const t = {
@@ -42,43 +46,112 @@ const t = {
   shadowMd: '0 4px 12px rgba(0,0,0,0.08)',
 }
 
-
-
 /* ─── Shared UI primitives ─── */
 const SectionHeading = ({ title, subtitle }) => (
   <div style={{ display: 'flex', alignItems: 'flex-start', gap: '10px', margin: '20px 0 14px' }}>
-    <span style={{ width: '4px', minHeight: '36px', borderRadius: '2px', backgroundColor: t.primary, flexShrink: 0, marginTop: '2px' }} />
+    <span
+      style={{
+        width: '4px',
+        minHeight: '36px',
+        borderRadius: '2px',
+        backgroundColor: t.primary,
+        flexShrink: 0,
+        marginTop: '2px',
+      }}
+    />
     <div>
-      <div style={{ fontSize: '13px', fontWeight: '700', color: t.text, letterSpacing: '0.02em' }}>{title}</div>
-      {subtitle && <div style={{ fontSize: '11px', color: t.textMuted, marginTop: '2px' }}>{subtitle}</div>}
+      <div style={{ fontSize: '13px', fontWeight: '700', color: t.text, letterSpacing: '0.02em' }}>
+        {title}
+      </div>
+      {subtitle && (
+        <div style={{ fontSize: '11px', color: t.textMuted, marginTop: '2px' }}>{subtitle}</div>
+      )}
     </div>
   </div>
 )
 
 const FieldLabel = ({ children, required }) => (
-  <label style={{ display: 'block', fontSize: '11px', fontWeight: '700', color: t.textMuted, textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '5px' }}>
-    {children}{required && <span style={{ color: t.danger, marginLeft: '3px' }}>*</span>}
+  <label
+    style={{
+      display: 'block',
+      fontSize: '11px',
+      fontWeight: '700',
+      color: t.textMuted,
+      textTransform: 'uppercase',
+      letterSpacing: '0.05em',
+      marginBottom: '5px',
+    }}
+  >
+    {children}
+    {required && <span style={{ color: t.danger, marginLeft: '3px' }}>*</span>}
   </label>
 )
 
 const FieldError = ({ message }) =>
-  message ? <div style={{ fontSize: '11px', color: t.danger, marginTop: '3px' }}>{message}</div> : null
+  message ? (
+    <div style={{ fontSize: '11px', color: t.danger, marginTop: '3px' }}>{message}</div>
+  ) : null
 
-const Btn = ({ children, onClick, type = 'button', variant = 'primary', disabled = false, style = {} }) => {
-  const bg = variant === 'secondary' ? '#e2e8f0' : variant === 'danger' ? t.danger : variant === 'success' ? t.success : t.primary
+const Btn = ({
+  children,
+  onClick,
+  type = 'button',
+  variant = 'primary',
+  disabled = false,
+  style = {},
+}) => {
+  const bg =
+    variant === 'secondary'
+      ? '#e2e8f0'
+      : variant === 'danger'
+        ? t.danger
+        : variant === 'success'
+          ? t.success
+          : t.primary
   const color = variant === 'secondary' ? t.text : '#fff'
   return (
-    <button type={type} onClick={onClick} disabled={disabled}
-      style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '8px 22px', borderRadius: t.radiusSm, fontSize: '13px', fontWeight: '600', cursor: disabled ? 'not-allowed' : 'pointer', border: 'none', color, backgroundColor: bg, opacity: disabled ? 0.6 : 1, boxShadow: variant === 'secondary' ? 'none' : t.shadow, transition: 'opacity .15s', ...style }}
-      onMouseEnter={e => { if (!disabled) e.currentTarget.style.opacity = '0.85' }}
-      onMouseLeave={e => { if (!disabled) e.currentTarget.style.opacity = '1' }}>
+    <button
+      type={type}
+      onClick={onClick}
+      disabled={disabled}
+      style={{
+        display: 'inline-flex',
+        alignItems: 'center',
+        gap: '6px',
+        padding: '8px 22px',
+        borderRadius: t.radiusSm,
+        fontSize: '13px',
+        fontWeight: '600',
+        cursor: disabled ? 'not-allowed' : 'pointer',
+        border: 'none',
+        color,
+        backgroundColor: bg,
+        opacity: disabled ? 0.6 : 1,
+        boxShadow: variant === 'secondary' ? 'none' : t.shadow,
+        transition: 'opacity .15s',
+        ...style,
+      }}
+      onMouseEnter={(e) => {
+        if (!disabled) e.currentTarget.style.opacity = '0.85'
+      }}
+      onMouseLeave={(e) => {
+        if (!disabled) e.currentTarget.style.opacity = '1'
+      }}
+    >
       {children}
     </button>
   )
 }
 
 const FieldGrid = ({ children, cols = 2 }) => (
-  <div style={{ display: 'grid', gridTemplateColumns: `repeat(${cols}, 1fr)`, gap: '16px 24px', marginBottom: '4px' }}>
+  <div
+    style={{
+      display: 'grid',
+      gridTemplateColumns: `repeat(${cols}, 1fr)`,
+      gap: '16px 24px',
+      marginBottom: '4px',
+    }}
+  >
     {children}
   </div>
 )
@@ -92,15 +165,45 @@ const Field = ({ label, required, error, children }) => (
 )
 
 const Input = ({ error, ...props }) => (
-  <input {...props}
-    style={{ width: '100%', padding: '7px 10px', fontSize: '13px', border: `1px solid ${error ? t.danger : t.border}`, borderRadius: t.radiusSm, outline: 'none', color: t.text, backgroundColor: '#fff', boxSizing: 'border-box', transition: 'border-color .15s' }}
-    onFocus={e => { e.target.style.borderColor = t.primary }}
-    onBlur={e => { e.target.style.borderColor = error ? t.danger : t.border }} />
+  <input
+    {...props}
+    style={{
+      width: '100%',
+      padding: '7px 10px',
+      fontSize: '13px',
+      border: `1px solid ${error ? t.danger : t.border}`,
+      borderRadius: t.radiusSm,
+      outline: 'none',
+      color: t.text,
+      backgroundColor: '#fff',
+      boxSizing: 'border-box',
+      transition: 'border-color .15s',
+    }}
+    onFocus={(e) => {
+      e.target.style.borderColor = t.primary
+    }}
+    onBlur={(e) => {
+      e.target.style.borderColor = error ? t.danger : t.border
+    }}
+  />
 )
 
 const StyledSelect = ({ error, children, ...props }) => (
-  <select {...props}
-    style={{ width: '100%', padding: '7px 10px', fontSize: '13px', border: `1px solid ${error ? t.danger : t.border}`, borderRadius: t.radiusSm, outline: 'none', color: t.text, backgroundColor: '#fff', appearance: 'auto', boxSizing: 'border-box' }}>
+  <select
+    {...props}
+    style={{
+      width: '100%',
+      padding: '7px 10px',
+      fontSize: '13px',
+      border: `1px solid ${error ? t.danger : t.border}`,
+      borderRadius: t.radiusSm,
+      outline: 'none',
+      color: t.text,
+      backgroundColor: '#fff',
+      appearance: 'auto',
+      boxSizing: 'border-box',
+    }}
+  >
     {children}
   </select>
 )
@@ -111,7 +214,18 @@ const StyledSelect = ({ error, children, ...props }) => (
    2. Edit mode: value already exists on record but no fresh filename -> shows "Existing file on record" chip (blue)
    3. No value at all -> "No file chosen"
 */
-const FileField = ({ label, name, required = true, accept, error, formData, setFormData, setErrors, inputRef, tooltip }) => {
+const FileField = ({
+  label,
+  name,
+  required = true,
+  accept,
+  error,
+  formData,
+  setFormData,
+  setErrors,
+  inputRef,
+  tooltip,
+}) => {
   const fileName = formData[`${name}FileName`]
   const hasExistingFile = !fileName && !!formData[name]
 
@@ -122,43 +236,138 @@ const FileField = ({ label, name, required = true, accept, error, formData, setF
     const maxSize = isLogo ? 1 * 1024 * 1024 : 250 * 1024
     const allowed = isLogo
       ? ['image/jpeg', 'image/jpg', 'image/png']
-      : ['application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'image/jpeg', 'image/jpg', 'image/png', 'application/zip']
-    if (!allowed.includes(file.type)) { setErrors(p => ({ ...p, [name]: 'Invalid file type' })); return }
-    if (file.size > maxSize) { setErrors(p => ({ ...p, [name]: `File must be ≤ ${isLogo ? '1 MB' : '250 KB'}` })); return }
+      : [
+          'application/pdf',
+          'application/msword',
+          'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+          'image/jpeg',
+          'image/jpg',
+          'image/png',
+          'application/zip',
+        ]
+    if (!allowed.includes(file.type)) {
+      setErrors((p) => ({ ...p, [name]: 'Invalid file type' }))
+      return
+    }
+    if (file.size > maxSize) {
+      setErrors((p) => ({ ...p, [name]: `File must be ≤ ${isLogo ? '1 MB' : '250 KB'}` }))
+      return
+    }
     const base64 = await new Promise((resolve, reject) => {
       const reader = new FileReader()
       reader.readAsDataURL(file)
       reader.onload = () => resolve(reader.result.split(',')[1])
       reader.onerror = reject
     })
-    setFormData(p => ({ ...p, [name]: base64, [`${name}FileName`]: file.name }))
-    setErrors(p => ({ ...p, [name]: '' }))
+    setFormData((p) => ({ ...p, [name]: base64, [`${name}FileName`]: file.name }))
+    setErrors((p) => ({ ...p, [name]: '' }))
   }
 
   const handleClear = () => {
     if (inputRef?.current) inputRef.current.value = ''
-    setFormData(p => ({ ...p, [name]: null, [`${name}FileName`]: null }))
-    setErrors(p => ({ ...p, [name]: '' }))
+    setFormData((p) => ({ ...p, [name]: null, [`${name}FileName`]: null }))
+    setErrors((p) => ({ ...p, [name]: '' }))
   }
 
   const content = (
     <div>
       <FieldLabel required={required}>{label}</FieldLabel>
       <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-        <label style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', padding: '5px 12px', borderRadius: t.radiusSm, border: `1px solid ${error ? t.danger : t.border}`, backgroundColor: '#fff', fontSize: '12px', fontWeight: '600', color: t.text, cursor: 'pointer', whiteSpace: 'nowrap' }}>
+        <label
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '5px',
+            padding: '5px 12px',
+            borderRadius: t.radiusSm,
+            border: `1px solid ${error ? t.danger : t.border}`,
+            backgroundColor: '#fff',
+            fontSize: '12px',
+            fontWeight: '600',
+            color: t.text,
+            cursor: 'pointer',
+            whiteSpace: 'nowrap',
+          }}
+        >
           📎 {hasExistingFile ? 'Replace File' : 'Choose File'}
-          <input ref={inputRef} type="file" name={name} accept={accept} style={{ display: 'none' }} onChange={handleChange} />
+          <input
+            ref={inputRef}
+            type="file"
+            name={name}
+            accept={accept}
+            style={{ display: 'none' }}
+            onChange={handleChange}
+          />
         </label>
 
         {fileName ? (
-          <div style={{ display: 'flex', alignItems: 'center', gap: '5px', padding: '4px 10px', borderRadius: '20px', backgroundColor: '#dcfce7', border: '1px solid #86efac', fontSize: '11px', fontWeight: '600', color: t.success, maxWidth: '180px' }}>
-            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{fileName}</span>
-            <button onClick={handleClear} type="button" style={{ background: 'none', border: 'none', cursor: 'pointer', color: t.danger, padding: 0, lineHeight: 1, fontSize: '14px', fontWeight: '700' }}>×</button>
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '5px',
+              padding: '4px 10px',
+              borderRadius: '20px',
+              backgroundColor: '#dcfce7',
+              border: '1px solid #86efac',
+              fontSize: '11px',
+              fontWeight: '600',
+              color: t.success,
+              maxWidth: '180px',
+            }}
+          >
+            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              {fileName}
+            </span>
+            <button
+              onClick={handleClear}
+              type="button"
+              style={{
+                background: 'none',
+                border: 'none',
+                cursor: 'pointer',
+                color: t.danger,
+                padding: 0,
+                lineHeight: 1,
+                fontSize: '14px',
+                fontWeight: '700',
+              }}
+            >
+              ×
+            </button>
           </div>
         ) : hasExistingFile ? (
-          <div style={{ display: 'flex', alignItems: 'center', gap: '5px', padding: '4px 10px', borderRadius: '20px', backgroundColor: '#e0f2fe', border: '1px solid #7dd3fc', fontSize: '11px', fontWeight: '600', color: '#0369a1' }}>
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '5px',
+              padding: '4px 10px',
+              borderRadius: '20px',
+              backgroundColor: '#e0f2fe',
+              border: '1px solid #7dd3fc',
+              fontSize: '11px',
+              fontWeight: '600',
+              color: '#0369a1',
+            }}
+          >
             <span>✓ Existing file on record</span>
-            <button onClick={handleClear} type="button" style={{ background: 'none', border: 'none', cursor: 'pointer', color: t.danger, padding: 0, lineHeight: 1, fontSize: '14px', fontWeight: '700' }}>×</button>
+            <button
+              onClick={handleClear}
+              type="button"
+              style={{
+                background: 'none',
+                border: 'none',
+                cursor: 'pointer',
+                color: t.danger,
+                padding: 0,
+                lineHeight: 1,
+                fontSize: '14px',
+                fontWeight: '700',
+              }}
+            >
+              ×
+            </button>
           </div>
         ) : (
           <span style={{ fontSize: '11px', color: t.textMuted }}>No file chosen</span>
@@ -170,7 +379,9 @@ const FileField = ({ label, name, required = true, accept, error, formData, setF
   return tooltip ? <CTooltip content={tooltip}>{content}</CTooltip> : content
 }
 
-const Divider = () => <hr style={{ border: 'none', borderTop: `1px solid ${t.border}`, margin: '4px 0 20px' }} />
+const Divider = () => (
+  <hr style={{ border: 'none', borderTop: `1px solid ${t.border}`, margin: '4px 0 20px' }} />
+)
 
 /* ─── TAB DEFINITIONS ─── */
 const TABS = [
@@ -185,12 +396,11 @@ const TABS = [
 
 // NEW — the onboarding server the clinic can be pointed at from Basic Info.
 // Selecting this opens that server's application in a new tab.
-const ONBOARD_SERVER = 'https://api.ccmsforkinetix.site';
+// const ONBOARD_SERVER = 'https://api.ccmsforkinetix.site'
 
 /* ─── Per-tab validation ─── */
 const websiteRegex = /^(https?:\/\/)?(www\.)?([a-zA-Z0-9-]+\.)+[a-zA-Z]{2,}(\/.*)?$/
-const normalizeWebsite = (url) => !/^https?:\/\//i.test(url) ? 'https://' + url : url
-
+const normalizeWebsite = (url) => (!/^https?:\/\//i.test(url) ? 'https://' + url : url)
 
 // Subscription date helpers
 const formatDate = (date) => {
@@ -264,21 +474,34 @@ const calculateSubscriptionDates = (subscriptionType) => {
   }
 }
 
-const validateTab = (tabId, formData, selectedOption, selectedPharmacistOption, clinicTypeOption) => {
+const validateTab = (
+  tabId,
+  formData,
+  selectedOption,
+  selectedPharmacistOption,
+  clinicTypeOption,
+) => {
   const errs = {}
   if (tabId === 0) {
     if (!formData.name?.trim()) errs.name = 'Clinic name is required'
-    else if (!/^[A-Za-z\s.&-]{2,50}$/.test(formData.name)) errs.name = "Only letters, spaces, '.', '-', and '&' allowed"
+    else if (!/^[A-Za-z\s.&-]{2,50}$/.test(formData.name))
+      errs.name = "Only letters, spaces, '.', '-', and '&' allowed"
     if (!formData.address?.trim()) errs.address = 'Address is required'
     if (!formData.city?.trim()) errs.city = 'City is required'
     else if (!/^[a-zA-Z\s]{2,30}$/.test(formData.city)) errs.city = 'City must contain only letters'
     if (!formData.emailAddress?.trim()) errs.emailAddress = 'Email is required'
-    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.emailAddress)) errs.emailAddress = 'Enter a valid email'
+    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.emailAddress))
+      errs.emailAddress = 'Enter a valid email'
     if (!formData.contactNumber?.trim()) errs.contactNumber = 'Contact number is required'
-    else if (formData.contactNumber.trim().length !== 10 || !/^[5-9]\d{9}$/.test(formData.contactNumber.trim())) errs.contactNumber = 'Must be a 10-digit number starting with 5-9'
+    else if (
+      formData.contactNumber.trim().length !== 10 ||
+      !/^[5-9]\d{9}$/.test(formData.contactNumber.trim())
+    )
+      errs.contactNumber = 'Must be a 10-digit number starting with 5-9'
     if (formData.website?.trim()) {
       const normalizedWebsite = normalizeWebsite(formData.website.trim())
-      if (!websiteRegex.test(normalizedWebsite)) errs.website = 'Enter a valid URL (e.g. https://example.com)'
+      if (!websiteRegex.test(normalizedWebsite))
+        errs.website = 'Enter a valid URL (e.g. https://example.com)'
     }
     if (!formData.branch?.trim()) errs.branch = 'Branch name is required'
   }
@@ -288,16 +511,28 @@ const validateTab = (tabId, formData, selectedOption, selectedPharmacistOption, 
   }
   if (tabId === 2) {
     if (!formData.subscription?.trim()) errs.subscription = 'Subscription is required'
-    if (!formData.consultationExpiration) errs.consultationExpiration = 'Consultation days are required'
-    if (!formData.freeFollowUps && formData.freeFollowUps !== 0) errs.freeFollowUps = 'Free follow ups is required'
+    if (!formData.consultationExpiration)
+      errs.consultationExpiration = 'Consultation days are required'
+    if (!formData.freeFollowUps && formData.freeFollowUps !== 0)
+      errs.freeFollowUps = 'Free follow ups is required'
   }
   if (tabId === 3) {
     if (!formData.latitude) errs.latitude = 'Latitude is required'
-    else { const lat = parseFloat(formData.latitude); if (isNaN(lat) || lat < -90 || lat > 90) errs.latitude = 'Must be between -90 and 90' }
+    else {
+      const lat = parseFloat(formData.latitude)
+      if (isNaN(lat) || lat < -90 || lat > 90) errs.latitude = 'Must be between -90 and 90'
+    }
     if (!formData.longitude) errs.longitude = 'Longitude is required'
-    else { const lng = parseFloat(formData.longitude); if (isNaN(lng) || lng > 180 || lng < -180) errs.longitude = 'Must be between -180 and 180' }
+    else {
+      const lng = parseFloat(formData.longitude)
+      if (isNaN(lng) || lng > 180 || lng < -180) errs.longitude = 'Must be between -180 and 180'
+    }
     if (formData.location?.trim()) {
-      try { new URL(formData.location) } catch { errs.location = 'Enter a valid URL' }
+      try {
+        new URL(formData.location)
+      } catch {
+        errs.location = 'Enter a valid URL'
+      }
     }
   }
   if (tabId === 4) {
@@ -312,13 +547,20 @@ const validateTab = (tabId, formData, selectedOption, selectedPharmacistOption, 
 /* ─── Main Component ─── */
 const AddClinic = ({ mode = 'add', initialData = {}, onSubmit }) => {
   const refs = {
-    contractorDocuments: useRef(), hospitalDocuments: useRef(),
-    clinicalEstablishmentCertificate: useRef(), businessRegistrationCertificate: useRef(),
-    pharmacistCertificate: useRef(), biomedicalWasteManagementAuth: useRef(),
-    fireSafetyCertificate: useRef(), professionalIndemnityInsurance: useRef(),
-    gstRegistrationCertificate: useRef(), hospitalLogo: useRef(),
-    clinicContract: useRef(), drugLicenseCertificate: useRef(),
-    drugLicenseFormType: useRef(), tradeLicence: useRef(),
+    contractorDocuments: useRef(),
+    hospitalDocuments: useRef(),
+    clinicalEstablishmentCertificate: useRef(),
+    businessRegistrationCertificate: useRef(),
+    pharmacistCertificate: useRef(),
+    biomedicalWasteManagementAuth: useRef(),
+    fireSafetyCertificate: useRef(),
+    professionalIndemnityInsurance: useRef(),
+    gstRegistrationCertificate: useRef(),
+    hospitalLogo: useRef(),
+    clinicContract: useRef(),
+    drugLicenseCertificate: useRef(),
+    drugLicenseFormType: useRef(),
+    tradeLicence: useRef(),
   }
 
   const savedQuestionId = localStorage.getItem('savedQuestionId')
@@ -345,16 +587,37 @@ const AddClinic = ({ mode = 'add', initialData = {}, onSubmit }) => {
   // so the button doesn't force the user to redo it (they can still reopen via clearing state elsewhere if needed).
 
   const [formData, setFormData] = useState({
-    name: '', address: '', city: '', contactNumber: '',
-    openingTime: '', closingTime: '', hospitalLogo: null,
-    emailAddress: '', website: '', licenseNumber: '', issuingAuthority: '',
-    recommended: false, hospitalDocuments: null, hospitalContract: null,
-    freeFollowUps: '', clinicalEstablishmentCertificate: null,
-    businessRegistrationCertificate: null, clinicType: '',
-    medicinesSoldOnSite: '', drugLicenseCertificate: null, drugLicenseFormType: null,
-    hasPharmacist: '', pharmacistCertificate: null, biomedicalWasteManagementAuth: null,
-    tradeLicense: null, fireSafetyCertificate: null, professionalIndemnityInsurance: null,
-    gstRegistrationCertificate: null, newFeatureInput: '', others: [], consultationExpiration: '',
+    name: '',
+    address: '',
+    city: '',
+    contactNumber: '',
+    openingTime: '',
+    closingTime: '',
+    hospitalLogo: null,
+    emailAddress: '',
+    website: '',
+    licenseNumber: '',
+    issuingAuthority: '',
+    recommended: false,
+    hospitalDocuments: null,
+    hospitalContract: null,
+    freeFollowUps: '',
+    clinicalEstablishmentCertificate: null,
+    businessRegistrationCertificate: null,
+    clinicType: '',
+    medicinesSoldOnSite: '',
+    drugLicenseCertificate: null,
+    drugLicenseFormType: null,
+    hasPharmacist: '',
+    pharmacistCertificate: null,
+    biomedicalWasteManagementAuth: null,
+    tradeLicense: null,
+    fireSafetyCertificate: null,
+    professionalIndemnityInsurance: null,
+    gstRegistrationCertificate: null,
+    newFeatureInput: '',
+    others: [],
+    consultationExpiration: '',
     subscription: '',
     subscriptionDates: '',
     subscriptionStartDate: '',
@@ -365,11 +628,17 @@ const AddClinic = ({ mode = 'add', initialData = {}, onSubmit }) => {
     // NEW — which onboarding server (application) this clinic is tied to.
     // Selecting a value in Basic Info opens that server's application in a new tab.
     server: '',
-    latitude: '', longitude: '', walkthrough: '', location: '', branch: '', loyaltyPoints: '', nabhScore: null,
+    latitude: '',
+    longitude: '',
+    walkthrough: '',
+    location: '',
+    branch: '',
+    loyaltyPoints: '',
+    nabhScore: null,
+    clinicOwner: '',
+    specialization: [],
     permissions: {},
   })
-
-
 
   const [existingDoctors, setExistingDoctors] = useState([])
 
@@ -384,7 +653,10 @@ const AddClinic = ({ mode = 'add', initialData = {}, onSubmit }) => {
   // Elite: {...}, Enterprise: {...} } — the exact same shape FeatureManagement.jsx
   // saves. Everything else derives from this.
   const [planPermissionsData, setPlanPermissionsData] = useState({
-    Basic: {}, Pro: {}, Elite: {}, Enterprise: {},
+    Basic: {},
+    Pro: {},
+    Elite: {},
+    Enterprise: {},
   })
 
   const getResponseData = (body) => body?.data?.data ?? body?.data ?? body
@@ -407,12 +679,81 @@ const AddClinic = ({ mode = 'add', initialData = {}, onSubmit }) => {
   // Merges a plan's feature template with whatever's already been chosen —
   // every feature in the template appears, keeping the clinic's own selected
   // actions where present, otherwise starting unchecked ([]).
+  const [specializationKeySet, setSpecializationKeySet] = useState(new Set())
+  const [specializationCatalog, setSpecializationCatalog] = useState([])
+
+  useEffect(() => {
+    fetchSpecializationCatalog(false)
+      .then((data) => {
+        setSpecializationCatalog(data)
+        setSpecializationKeySet(buildSpecializationKeySet(data))
+      })
+      .catch((err) => {
+        console.warn('Failed to load specialization catalog in AddClinic:', err)
+      })
+  }, [])
+
+  const toggleOnboardingSpecialization = (spec) => {
+    const ALL_ACTIONS = ['create', 'read', 'update', 'delete']
+    setFormData((prev) => {
+      const currentSpecs = Array.isArray(prev.specialization) ? prev.specialization : []
+      const exists = currentSpecs.some(
+        (s) => s?._id === spec.specializationId || s?.specializationId === spec.specializationId,
+      )
+
+      const nextSpecs = exists
+        ? currentSpecs.filter(
+            (s) =>
+              s?._id !== spec.specializationId && s?.specializationId !== spec.specializationId,
+          )
+        : [
+            ...currentSpecs,
+            {
+              _id: spec.specializationId,
+              specializationName: spec.specializationName,
+            },
+          ]
+
+      const nextPermissions = { ...(prev.permissions || {}) }
+      if (!exists) {
+        nextPermissions[spec.specializationId] = [...ALL_ACTIONS]
+        ;(spec.fields || []).forEach((field) => {
+          nextPermissions[field.fieldId] = [...ALL_ACTIONS]
+        })
+      } else {
+        nextPermissions[spec.specializationId] = []
+        ;(spec.fields || []).forEach((field) => {
+          nextPermissions[field.fieldId] = []
+        })
+      }
+
+      return {
+        ...prev,
+        specialization: nextSpecs,
+        permissions: nextPermissions,
+      }
+    })
+  }
+
   const mergePermissionTemplates = (masterPermissions = {}, clinicPermissions = {}) => {
     const merged = {}
-    const allFeatures = new Set([...Object.keys(masterPermissions), ...Object.keys(clinicPermissions)])
+    const allFeatures = new Set([
+      ...Object.keys(masterPermissions),
+      ...Object.keys(clinicPermissions),
+    ])
     allFeatures.forEach((feature) => {
+      if (
+        isLegacySpecializationKey(feature, masterPermissions[feature]) ||
+        isLegacySpecializationKey(feature, clinicPermissions[feature])
+      ) {
+        return
+      }
       if (Object.prototype.hasOwnProperty.call(clinicPermissions, feature)) {
-        merged[feature] = Array.isArray(clinicPermissions[feature]) ? [...clinicPermissions[feature]] : []
+        merged[feature] = Array.isArray(clinicPermissions[feature])
+          ? [...clinicPermissions[feature]]
+          : []
+      } else if (specializationKeySet.has(feature) && Array.isArray(masterPermissions[feature])) {
+        merged[feature] = [...masterPermissions[feature]]
       } else {
         merged[feature] = []
       }
@@ -427,7 +768,9 @@ const AddClinic = ({ mode = 'add', initialData = {}, onSubmit }) => {
   // only reflects the permissions you actually gave, exactly like the Permissions tab.
   const sanitizePermissions = (perms) =>
     Object.fromEntries(
-      Object.entries(perms || {}).filter(([, actions]) => Array.isArray(actions) && actions.length > 0),
+      Object.entries(perms || {}).filter(
+        ([key, val]) => !isLegacySpecializationKey(key, val) && Array.isArray(val) && val.length > 0,
+      ),
     )
 
   // Load the full plan-keyed permissions table once (used in both add and edit
@@ -472,7 +815,7 @@ const AddClinic = ({ mode = 'add', initialData = {}, onSubmit }) => {
     if (!formData.subscription) return
     const planTemplate = planPermissionsData[formData.subscription] || {}
     setMasterPermissions(planTemplate)
-    setFormData(prev => ({
+    setFormData((prev) => ({
       ...prev,
       permissions: JSON.parse(JSON.stringify(planTemplate)),
     }))
@@ -487,12 +830,13 @@ const AddClinic = ({ mode = 'add', initialData = {}, onSubmit }) => {
     if (mode !== 'edit' || !initialData) return
     const plan = initialData.subscription || formData.subscription || ''
     const planTemplate = planPermissionsData[plan] || {}
-    const clinicPermissions = initialData.permissions && typeof initialData.permissions === 'object'
-      ? initialData.permissions
-      : {}
+    const clinicPermissions =
+      initialData.permissions && typeof initialData.permissions === 'object'
+        ? initialData.permissions
+        : {}
     const merged = mergePermissionTemplates(planTemplate, clinicPermissions)
     setMasterPermissions(planTemplate)
-    setFormData(prev => ({ ...prev, permissions: merged }))
+    setFormData((prev) => ({ ...prev, permissions: merged }))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode, initialData, planPermissionsData])
 
@@ -505,7 +849,7 @@ const AddClinic = ({ mode = 'add', initialData = {}, onSubmit }) => {
     if (savedNabhScore) {
       const score = JSON.parse(savedNabhScore)
       setNabhScore(score)
-      setFormData(prev => ({ ...prev, nabhScore: score }))
+      setFormData((prev) => ({ ...prev, nabhScore: score }))
     }
 
     if (savedNabhSubmitted === 'true') {
@@ -516,7 +860,7 @@ const AddClinic = ({ mode = 'add', initialData = {}, onSubmit }) => {
   useEffect(() => {
     if (mode === 'edit' && initialData) {
       const { permissions: initialPermissions, ...initialRest } = initialData
-      setFormData(prev => ({ ...prev, ...initialRest }))
+      setFormData((prev) => ({ ...prev, ...initialRest }))
       setClinicTypeOption(initialData.clinicType || '')
       setSelectedOption(initialData.medicinesSoldOnSite || '')
       setSelectedPharmacistOption(initialData.hasPharmacist || '')
@@ -546,13 +890,17 @@ const AddClinic = ({ mode = 'add', initialData = {}, onSubmit }) => {
   useEffect(() => {
     const fetchQuestions = async () => {
       try {
-        const response = await axios.get(`${BASE_URL}/${getAllQuestions}`, { params: { id: savedQuestionId } })
+        const response = await axios.get(`${BASE_URL}/${getAllQuestions}`, {
+          params: { id: savedQuestionId },
+        })
         if (response.data.success && response.data.data) {
           const qaList = response.data.data.questionsAndAnswers || []
-          setNabhQuestions(qaList.map(item => item.question))
-          setNabhAnswers(qaList.map(item => item.answer))
+          setNabhQuestions(qaList.map((item) => item.question))
+          setNabhAnswers(qaList.map((item) => item.answer))
         }
-      } catch (err) { console.error('Error fetching NABH questions:', err) }
+      } catch (err) {
+        console.error('Error fetching NABH questions:', err)
+      }
     }
     fetchQuestions()
   }, [savedQuestionId])
@@ -562,19 +910,21 @@ const AddClinic = ({ mode = 'add', initialData = {}, onSubmit }) => {
       try {
         const response = await axios.get(`${BASE_URL}/${ClinicAllData}`)
         setExistingDoctors(response.data.data)
-      } catch (err) { console.error('Failed to load existing doctor data', err) }
+      } catch (err) {
+        console.error('Failed to load existing doctor data', err)
+      }
     }
     fetchDoctors()
   }, [])
 
   const handleInputChange = (e) => {
     const { name, value } = e.target
-    setFormData(prev => ({ ...prev, [name]: value }))
-    setErrors(prev => ({ ...prev, [name]: '' }))
+    setFormData((prev) => ({ ...prev, [name]: value }))
+    setErrors((prev) => ({ ...prev, [name]: '' }))
   }
 
   const handleFeatureToggle = (feature) => {
-    setFormData(prev => {
+    setFormData((prev) => {
       const perms = { ...(prev.permissions || {}) }
       if (perms[feature] && perms[feature].length > 0) {
         perms[feature] = []
@@ -589,7 +939,7 @@ const AddClinic = ({ mode = 'add', initialData = {}, onSubmit }) => {
     const featureName = formData.newFeatureInput?.trim()
     if (!featureName) return
 
-    setFormData(prev => {
+    setFormData((prev) => {
       const perms = { ...(prev.permissions || {}) }
       if (!perms[featureName]) {
         perms[featureName] = [] // Add it with empty array (not enabled yet, or we can default to enabled)
@@ -599,7 +949,7 @@ const AddClinic = ({ mode = 'add', initialData = {}, onSubmit }) => {
   }
 
   const handleDeleteFeature = (feature) => {
-    setFormData(prev => {
+    setFormData((prev) => {
       const perms = { ...(prev.permissions || {}) }
       delete perms[feature]
       return { ...prev, permissions: perms }
@@ -607,11 +957,11 @@ const AddClinic = ({ mode = 'add', initialData = {}, onSubmit }) => {
   }
 
   const togglePermission = (feature, action) => {
-    setFormData(prev => {
+    setFormData((prev) => {
       const perms = { ...(prev.permissions || {}) }
       if (!perms[feature]) perms[feature] = []
       if (perms[feature].includes(action)) {
-        perms[feature] = perms[feature].filter(a => a !== action)
+        perms[feature] = perms[feature].filter((a) => a !== action)
       } else {
         perms[feature] = [...perms[feature], action]
       }
@@ -620,7 +970,7 @@ const AddClinic = ({ mode = 'add', initialData = {}, onSubmit }) => {
   }
 
   const toggleAllActions = (feature) => {
-    setFormData(prev => {
+    setFormData((prev) => {
       const perms = { ...(prev.permissions || {}) }
       const availableActions = ['create', 'read', 'update', 'delete']
       if (perms[feature] && perms[feature].length === availableActions.length) {
@@ -632,47 +982,68 @@ const AddClinic = ({ mode = 'add', initialData = {}, onSubmit }) => {
     })
   }
 
-  const convertFileToBase64 = (file) => new Promise((resolve, reject) => {
-    const reader = new FileReader()
-    reader.readAsDataURL(file)
-    reader.onload = () => resolve(reader.result.split(',')[1])
-    reader.onerror = error => reject(error)
-  })
+  const convertFileToBase64 = (file) =>
+    new Promise((resolve, reject) => {
+      const reader = new FileReader()
+      reader.readAsDataURL(file)
+      reader.onload = () => resolve(reader.result.split(',')[1])
+      reader.onerror = (error) => reject(error)
+    })
 
   const handleAppendFiles = async (e, fieldName, maxFiles = 6) => {
     const selectedFiles = Array.from(e.target.files || [])
     if (!selectedFiles.length) return
-    const allowed = ['application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'image/jpeg', 'image/jpg', 'image/png', 'application/zip']
+    const allowed = [
+      'application/pdf',
+      'application/msword',
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      'image/jpeg',
+      'image/jpg',
+      'image/png',
+      'application/zip',
+    ]
     const MAX_SIZE = 250 * 1024
     for (let file of selectedFiles) {
-      if (!allowed.includes(file.type)) { setErrors(p => ({ ...p, [fieldName]: 'Invalid file type' })); return }
-      if (file.size > MAX_SIZE) { setErrors(p => ({ ...p, [fieldName]: 'File must be ≤ 250 KB' })); return }
+      if (!allowed.includes(file.type)) {
+        setErrors((p) => ({ ...p, [fieldName]: 'Invalid file type' }))
+        return
+      }
+      if (file.size > MAX_SIZE) {
+        setErrors((p) => ({ ...p, [fieldName]: 'File must be ≤ 250 KB' }))
+        return
+      }
     }
     const base64Files = await Promise.all(
-      selectedFiles.slice(0, maxFiles).map(file => new Promise((resolve, reject) => {
-        const reader = new FileReader()
-        reader.readAsDataURL(file)
-        reader.onload = () => resolve({ name: file.name, base64: reader.result.split(',')[1] })
-        reader.onerror = err => reject(err)
-      }))
+      selectedFiles.slice(0, maxFiles).map(
+        (file) =>
+          new Promise((resolve, reject) => {
+            const reader = new FileReader()
+            reader.readAsDataURL(file)
+            reader.onload = () => resolve({ name: file.name, base64: reader.result.split(',')[1] })
+            reader.onerror = (err) => reject(err)
+          }),
+      ),
     )
-    setFormData(prev => {
+    setFormData((prev) => {
       const existing = Array.isArray(prev[fieldName]) ? prev[fieldName] : []
       return { ...prev, [fieldName]: [...existing, ...base64Files].slice(0, maxFiles) }
     })
-    setErrors(p => ({ ...p, [fieldName]: '' }))
+    setErrors((p) => ({ ...p, [fieldName]: '' }))
   }
 
   const handleNabhSubmit = async () => {
     try {
       const payload = {
-        questionsAndAnswers: nabhQuestions.map((q, index) => ({ question: q, answer: nabhAnswers[index] === true })),
+        questionsAndAnswers: nabhQuestions.map((q, index) => ({
+          question: q,
+          answer: nabhAnswers[index] === true,
+        })),
       }
       const response = await axios.post(`${BASE_URL}/${postAllQuestionsAndAnswers}`, payload)
       if (response.data.success) {
         const score = response.data.data?.score ?? 0
         setNabhScore(score)
-        setFormData(prev => ({ ...prev, nabhScore: score }))
+        setFormData((prev) => ({ ...prev, nabhScore: score }))
         setNabhSubmitted(true)
 
         // Persist to localStorage (only meaningful for add-mode's multi-visit flow)
@@ -682,7 +1053,7 @@ const AddClinic = ({ mode = 'add', initialData = {}, onSubmit }) => {
         }
 
         setShowNabhModal(false)
-        setErrors(prev => ({ ...prev, nabhScore: '' }))
+        setErrors((prev) => ({ ...prev, nabhScore: '' }))
         toast.success('NABH Score saved successfully', { position: 'top-right' })
       }
     } catch (error) {
@@ -693,15 +1064,21 @@ const AddClinic = ({ mode = 'add', initialData = {}, onSubmit }) => {
 
   /* ── Next tab handler with validation ── */
   const handleNext = () => {
-    const tabErrors = validateTab(activeTab, formData, selectedOption, selectedPharmacistOption, clinicTypeOption)
+    const tabErrors = validateTab(
+      activeTab,
+      formData,
+      selectedOption,
+      selectedPharmacistOption,
+      clinicTypeOption,
+    )
     if (Object.keys(tabErrors).length > 0) {
-      setErrors(prev => ({ ...prev, ...tabErrors }))
+      setErrors((prev) => ({ ...prev, ...tabErrors }))
       toast.error('Please fill all required fields before proceeding', { position: 'top-right' })
       return
     }
     setErrors({})
-    setCompletedTabs(prev => [...new Set([...prev, activeTab])])
-    setActiveTab(prev => prev + 1)
+    setCompletedTabs((prev) => [...new Set([...prev, activeTab])])
+    setActiveTab((prev) => prev + 1)
   }
 
   const handleTabClick = (tabId) => {
@@ -712,7 +1089,7 @@ const AddClinic = ({ mode = 'add', initialData = {}, onSubmit }) => {
   }
 
   const handleBack = () => {
-    setActiveTab(prev => prev - 1)
+    setActiveTab((prev) => prev - 1)
   }
 
   const handleSubmit = async (e) => {
@@ -724,23 +1101,31 @@ const AddClinic = ({ mode = 'add', initialData = {}, onSubmit }) => {
     // Exclude the record currently being edited from duplicate checks,
     // otherwise a clinic always "collides" with its own saved email/phone/license.
     const currentId = initialData?._id
-    const others = (mode === 'edit' && currentId)
-      ? safe.filter(d => d._id !== currentId)
-      : safe
+    const others = mode === 'edit' && currentId ? safe.filter((d) => d._id !== currentId) : safe
 
-    const isEmailDup = others.some(d => d.emailAddress?.toLowerCase() === emailAddress?.toLowerCase())
-    const isMobileDup = others.some(d => d.contactNumber === contactNumber)
-    const isLicenseDup = !!licenseNumber?.trim() &&
-      others.some(d => d.licenseNumber?.trim() && d.licenseNumber.toLowerCase() === licenseNumber.toLowerCase())
+    const isEmailDup = others.some(
+      (d) => d.emailAddress?.toLowerCase() === emailAddress?.toLowerCase(),
+    )
+    const isMobileDup = others.some((d) => d.contactNumber === contactNumber)
+    const isLicenseDup =
+      !!licenseNumber?.trim() &&
+      others.some(
+        (d) =>
+          d.licenseNumber?.trim() && d.licenseNumber.toLowerCase() === licenseNumber.toLowerCase(),
+      )
 
     if (isEmailDup || isMobileDup || isLicenseDup) {
       const newErrors = {}
       if (isEmailDup) newErrors.emailAddress = 'Email already exists'
       if (isMobileDup) newErrors.contactNumber = 'Mobile number already exists'
       if (isLicenseDup) newErrors.licenseNumber = 'License number already exists'
-      setErrors(prev => ({ ...prev, ...newErrors }))
-      if (isEmailDup || isMobileDup) { setActiveTab(0) }
-      if (isLicenseDup) { setActiveTab(1) }
+      setErrors((prev) => ({ ...prev, ...newErrors }))
+      if (isEmailDup || isMobileDup) {
+        setActiveTab(0)
+      }
+      if (isLicenseDup) {
+        setActiveTab(1)
+      }
       setIsSubmitting(false)
       return
     }
@@ -755,11 +1140,13 @@ const AddClinic = ({ mode = 'add', initialData = {}, onSubmit }) => {
       }
       const convertMultiple = async (files) => {
         if (!Array.isArray(files)) return []
-        return Promise.all(files.map(async f => {
-          if (f?.base64) return f.base64
-          if (f instanceof Blob) return await convertFileToBase64(f)
-          return f
-        }))
+        return Promise.all(
+          files.map(async (f) => {
+            if (f?.base64) return f.base64
+            if (f instanceof Blob) return await convertFileToBase64(f)
+            return f
+          }),
+        )
       }
 
       // FIX: formData.permissions holds every feature from the SELECTED PLAN'S
@@ -770,31 +1157,50 @@ const AddClinic = ({ mode = 'add', initialData = {}, onSubmit }) => {
       const finalPermissions = sanitizePermissions(formData.permissions || {})
 
       const clinicData = {
-        name: formData.name, address: formData.address, city: formData.city,
-        contactNumber: formData.contactNumber, openingTime: formData.openingTime,
-        closingTime: formData.closingTime, hospitalLogo: await convertIfExists(formData.hospitalLogo),
-        emailAddress: formData.emailAddress, website: formData.website?.trim() ? normalizeWebsite(formData.website.trim()) : '',
-        licenseNumber: formData.licenseNumber, issuingAuthority: formData.issuingAuthority,
+        name: formData.name,
+        address: formData.address,
+        city: formData.city,
+        contactNumber: formData.contactNumber,
+        openingTime: formData.openingTime,
+        closingTime: formData.closingTime,
+        hospitalLogo: await convertIfExists(formData.hospitalLogo),
+        emailAddress: formData.emailAddress,
+        website: formData.website?.trim() ? normalizeWebsite(formData.website.trim()) : '',
+        licenseNumber: formData.licenseNumber,
+        issuingAuthority: formData.issuingAuthority,
         hospitalDocuments: await convertIfExists(formData.hospitalDocuments),
         contractorDocuments: await convertIfExists(formData.hospitalContract),
-        clinicalEstablishmentCertificate: await convertIfExists(formData.clinicalEstablishmentCertificate),
-        businessRegistrationCertificate: await convertIfExists(formData.businessRegistrationCertificate),
-        clinicType: clinicTypeOption, medicinesSoldOnSite: selectedOption,
+        clinicalEstablishmentCertificate: await convertIfExists(
+          formData.clinicalEstablishmentCertificate,
+        ),
+        businessRegistrationCertificate: await convertIfExists(
+          formData.businessRegistrationCertificate,
+        ),
+        clinicType: clinicTypeOption,
+        medicinesSoldOnSite: selectedOption,
         drugLicenseCertificate: await convertIfExists(formData.drugLicenseCertificate),
         drugLicenseFormType: await convertIfExists(formData.drugLicenseFormType),
         hasPharmacist: selectedPharmacistOption,
         pharmacistCertificate: await convertIfExists(formData.pharmacistCertificate),
-        biomedicalWasteManagementAuth: await convertIfExists(formData.biomedicalWasteManagementAuth),
+        biomedicalWasteManagementAuth: await convertIfExists(
+          formData.biomedicalWasteManagementAuth,
+        ),
         tradeLicense: await convertIfExists(formData.tradeLicense),
         fireSafetyCertificate: await convertIfExists(formData.fireSafetyCertificate),
-        professionalIndemnityInsurance: await convertIfExists(formData.professionalIndemnityInsurance),
+        professionalIndemnityInsurance: await convertIfExists(
+          formData.professionalIndemnityInsurance,
+        ),
         gstRegistrationCertificate: await convertIfExists(formData.gstRegistrationCertificate),
         others: await convertMultiple(formData.others),
         freeFollowUps: formData.freeFollowUps,
-        instagramHandle: formData.instagramHandle, twitterHandle: formData.twitterHandle, facebookHandle: formData.facebookHandle,
+        instagramHandle: formData.instagramHandle,
+        twitterHandle: formData.twitterHandle,
+        facebookHandle: formData.facebookHandle,
         recommended: !!formData.recommended,
         consultationExpiration: formData.consultationExpiration
-          ? (String(formData.consultationExpiration).includes('day') ? formData.consultationExpiration : `${formData.consultationExpiration} days`)
+          ? String(formData.consultationExpiration).includes('day')
+            ? formData.consultationExpiration
+            : `${formData.consultationExpiration} days`
           : '',
         subscription: formData.subscription,
         subscriptionDates: formData.subscriptionDates,
@@ -802,10 +1208,17 @@ const AddClinic = ({ mode = 'add', initialData = {}, onSubmit }) => {
         subscriptionEndDate: formData.subscriptionEndDate,
 
         // NEW — the onboarding server selected on Basic Info.
-        server: ONBOARD_SERVER,
+        // server: ONBOARD_SERVER,
 
-        latitude: formData.latitude, longitude: formData.longitude, location: formData.location?.trim() ? formData.location.trim() : '',
-        walkthrough: formData.walkthrough, loyaltyPoints: formData.loyaltyPoints, nabhScore: formData.nabhScore, branch: formData.branch,
+        latitude: formData.latitude,
+        longitude: formData.longitude,
+        location: formData.location?.trim() ? formData.location.trim() : '',
+        walkthrough: formData.walkthrough,
+        loyaltyPoints: formData.loyaltyPoints,
+        nabhScore: formData.nabhScore,
+        branch: formData.branch,
+        clinicOwner: formData.clinicOwner?.trim() || '',
+        specialization: Array.isArray(formData.specialization) ? formData.specialization : [],
         // FIX: only the permissions actually given, not every template placeholder.
         permissions: finalPermissions,
       }
@@ -826,7 +1239,10 @@ const AddClinic = ({ mode = 'add', initialData = {}, onSubmit }) => {
           const branchIdToUse = isEdit ? initialData.branchId : response.data.data?.branchId
           if (clinicIdToUse && branchIdToUse) {
             try {
-              await axios.put(`${BASE_URL}/admin/updatePermissions/${clinicIdToUse}/${branchIdToUse}`, { permissions: finalPermissions })
+              await axios.put(
+                `${BASE_URL}/admin/updatePermissions/${clinicIdToUse}/${branchIdToUse}`,
+                { permissions: finalPermissions },
+              )
             } catch (err) {
               console.error('Failed to save permissions', err)
             }
@@ -845,10 +1261,18 @@ const AddClinic = ({ mode = 'add', initialData = {}, onSubmit }) => {
           } catch (err) {
             console.error('Failed to sync location to auto-created branch', err)
           }
-          try { window.dispatchEvent(new Event('clinic:branches:refresh')) } catch (e) { /* ignore */ }
+          try {
+            window.dispatchEvent(new Event('clinic:branches:refresh'))
+          } catch (e) {
+            /* ignore */
+          }
         }
 
-        toast.success(response.data.message || (isEdit ? 'Clinic Updated Successfully' : 'Clinic Added Successfully'), { position: 'top-right' })
+        toast.success(
+          response.data.message ||
+            (isEdit ? 'Clinic Updated Successfully' : 'Clinic Added Successfully'),
+          { position: 'top-right' },
+        )
 
         if (isEdit) {
           setTimeout(() => {
@@ -857,7 +1281,8 @@ const AddClinic = ({ mode = 'add', initialData = {}, onSubmit }) => {
         } else {
           setTimeout(() => {
             sendDermaCareOnboardingEmail({
-              name: formData.name, email: formData.emailAddress,
+              name: formData.name,
+              email: formData.emailAddress,
               password: response.data.data.clinicTemporaryPassword,
               userID: response.data.data.clinicUsername,
             })
@@ -877,56 +1302,126 @@ const AddClinic = ({ mode = 'add', initialData = {}, onSubmit }) => {
   /* ── Tab content renderers ── */
   const renderTab0 = () => (
     <>
-      <SectionHeading title="Basic Information" subtitle="Core clinic identity and contact details" />
+      <SectionHeading
+        title="Basic Information"
+        subtitle="Core clinic identity and contact details"
+      />
       <FieldGrid>
         <Field label="Clinic Name" required error={errors.name}>
-          <Input type="text" name="name" value={formData.name || ''} error={errors.name}
+          <Input
+            type="text"
+            name="name"
+            value={formData.name || ''}
+            error={errors.name}
             style={{ textTransform: 'capitalize' }}
             onChange={(e) => {
               const v = e.target.value
-              setFormData(p => ({ ...p, name: v }))
+              setFormData((p) => ({ ...p, name: v }))
               let err = ''
               if (!v.trim()) err = 'Clinic name is required'
               else if (/\d/.test(v)) err = 'Numbers not allowed'
               else if (!/^[A-Za-z\s.&-]+$/.test(v)) err = "Only letters, spaces, '.', '-', '&'"
-              setErrors(p => ({ ...p, name: err || undefined }))
+              setErrors((p) => ({ ...p, name: err || undefined }))
             }}
-            onKeyDown={e => { if (/\d/.test(e.key)) e.preventDefault() }} />
+            onKeyDown={(e) => {
+              if (/\d/.test(e.key)) e.preventDefault()
+            }}
+          />
+        </Field>
+        <Field label="Clinic Owner" error={errors.clinicOwner}>
+          <Input
+            type="text"
+            name="clinicOwner"
+            placeholder="e.g. Dr. Ramesh Kumar"
+            value={formData.clinicOwner || ''}
+            error={errors.clinicOwner}
+            style={{ textTransform: 'capitalize' }}
+            onChange={(e) => {
+              const v = e.target.value
+              setFormData((p) => ({ ...p, clinicOwner: v }))
+              setErrors((p) => ({ ...p, clinicOwner: '' }))
+            }}
+          />
         </Field>
         <Field label="Email Address" required error={errors.emailAddress}>
-          <Input type="email" name="emailAddress" value={formData.emailAddress} error={errors.emailAddress}
-            onChange={e => { setFormData(p => ({ ...p, emailAddress: e.target.value })); setErrors(p => ({ ...p, emailAddress: '' })) }} />
+          <Input
+            type="email"
+            name="emailAddress"
+            value={formData.emailAddress}
+            error={errors.emailAddress}
+            onChange={(e) => {
+              setFormData((p) => ({ ...p, emailAddress: e.target.value }))
+              setErrors((p) => ({ ...p, emailAddress: '' }))
+            }}
+          />
         </Field>
         <Field label="Contact Number" required error={errors.contactNumber}>
-          <Input type="tel" name="contactNumber" value={formData.contactNumber} error={errors.contactNumber}
+          <Input
+            type="tel"
+            name="contactNumber"
+            value={formData.contactNumber}
+            error={errors.contactNumber}
             maxLength={10}
-            onChange={e => {
+            onChange={(e) => {
               const v = e.target.value.replace(/\D/g, '')
-              setFormData(p => ({ ...p, contactNumber: v }))
-              setErrors(p => ({ ...p, contactNumber: '' }))
-            }} />
+              setFormData((p) => ({ ...p, contactNumber: v }))
+              setErrors((p) => ({ ...p, contactNumber: '' }))
+            }}
+          />
         </Field>
         <Field label="Website" error={errors.website}>
-          <Input type="text" name="website" value={formData.website} error={errors.website}
-            onChange={e => { const v = e.target.value; setFormData(p => ({ ...p, website: v })); setErrors(p => ({ ...p, website: '' })) }} />
+          <Input
+            type="text"
+            name="website"
+            value={formData.website}
+            error={errors.website}
+            onChange={(e) => {
+              const v = e.target.value
+              setFormData((p) => ({ ...p, website: v }))
+              setErrors((p) => ({ ...p, website: '' }))
+            }}
+          />
         </Field>
         <Field label="Address" required error={errors.address}>
-          <Input type="text" name="address" value={formData.address} error={errors.address} onChange={handleInputChange} />
+          <Input
+            type="text"
+            name="address"
+            value={formData.address}
+            error={errors.address}
+            onChange={handleInputChange}
+          />
         </Field>
         <Field label="City" required error={errors.city}>
-          <Input type="text" name="city" value={formData.city} error={errors.city} onChange={handleInputChange}
-            onKeyDown={e => { if (/[0-9]/.test(e.key) && e.key !== 'Backspace' && e.key !== 'Delete') e.preventDefault() }} />
+          <Input
+            type="text"
+            name="city"
+            value={formData.city}
+            error={errors.city}
+            onChange={handleInputChange}
+            onKeyDown={(e) => {
+              if (/[0-9]/.test(e.key) && e.key !== 'Backspace' && e.key !== 'Delete')
+                e.preventDefault()
+            }}
+          />
         </Field>
         <Field label="Branch" required error={errors.branch}>
-          <Input type="text" placeholder="e.g. Hyderabad Main" value={formData.branch || ''} error={errors.branch}
-            onChange={e => { setFormData(p => ({ ...p, branch: e.target.value })); setErrors(p => ({ ...p, branch: '' })) }} />
+          <Input
+            type="text"
+            placeholder="e.g. Hyderabad Main"
+            value={formData.branch || ''}
+            error={errors.branch}
+            onChange={(e) => {
+              setFormData((p) => ({ ...p, branch: e.target.value }))
+              setErrors((p) => ({ ...p, branch: '' }))
+            }}
+          />
         </Field>
         {/* NEW — Onboard Server picker. Pick a server, then use "Open" to launch
             that server's application in a new tab. Opening is done from a real
             button click (not the select's onChange) because most browsers'
             popup blockers treat window.open() called from a <select> change
             event as not "user-initiated enough" and silently block it. */}
-        <Field label="Onboard Server" error={errors.server}>
+        {/* <Field label="Onboard Server" error={errors.server}>
           <div style={{ display: 'flex', gap: '8px', alignItems: 'stretch' }}>
             <div style={{ flex: 1 }}>
               <StyledSelect
@@ -960,42 +1455,138 @@ const AddClinic = ({ mode = 'add', initialData = {}, onSubmit }) => {
               Open ↗
             </button>
           </div>
-        </Field>
+        </Field> */}
         <Field label="Recommendation Status">
-          <StyledSelect name="recommended" value={formData.recommended}
-            onChange={e => setFormData(p => ({ ...p, recommended: e.target.value === 'true' }))}>
+          <StyledSelect
+            name="recommended"
+            value={formData.recommended}
+            onChange={(e) => setFormData((p) => ({ ...p, recommended: e.target.value === 'true' }))}
+          >
             <option value="true">Yes, Recommend</option>
             <option value="false">No, Don't Recommend</option>
           </StyledSelect>
         </Field>
       </FieldGrid>
+
+      <div style={{ marginTop: '20px' }}>
+        <div
+          style={{
+            fontSize: '13px',
+            fontWeight: '600',
+            color: t.text,
+            marginBottom: '6px',
+          }}
+        >
+          Specializations
+        </div>
+        <div style={{ fontSize: '12px', color: t.textMuted, marginBottom: '10px' }}>
+          Selecting a specialization automatically enables its permissions and SOAP assessment fields for this clinic.
+        </div>
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))',
+            gap: '10px',
+          }}
+        >
+          {specializationCatalog.map((spec) => {
+            const selected = (Array.isArray(formData.specialization) ? formData.specialization : []).some(
+              (s) =>
+                s?._id === spec.specializationId ||
+                s?.specializationId === spec.specializationId,
+            )
+            return (
+              <label
+                key={spec.specializationId}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '10px',
+                  padding: '10px 12px',
+                  borderRadius: t.radiusSm,
+                  border: `1px solid ${selected ? t.primary : t.border}`,
+                  backgroundColor: selected ? '#eff6ff' : '#ffffff',
+                  cursor: 'pointer',
+                  fontSize: '13px',
+                  fontWeight: selected ? '600' : '500',
+                  color: selected ? t.primary : t.text,
+                  margin: 0,
+                }}
+              >
+                <input
+                  type="checkbox"
+                  checked={selected}
+                  onChange={() => toggleOnboardingSpecialization(spec)}
+                  style={{ accentColor: t.primary, width: '16px', height: '16px', flexShrink: 0 }}
+                />
+                <span>{spec.specializationName}</span>
+              </label>
+            )
+          })}
+        </div>
+      </div>
     </>
   )
 
   const renderTab1 = () => (
     <>
-      <SectionHeading title="Operating Hours & Licensing" subtitle="Set clinic hours and legal details" />
+      <SectionHeading
+        title="Operating Hours & Licensing"
+        subtitle="Set clinic hours and legal details"
+      />
       <FieldGrid>
         <Field label="Opening Time" required error={errors.openingTime}>
-          <StyledSelect name="openingTime" value={formData.openingTime} error={errors.openingTime}
-            onChange={handleInputChange} disabled={loadingTimings}>
+          <StyledSelect
+            name="openingTime"
+            value={formData.openingTime}
+            error={errors.openingTime}
+            onChange={handleInputChange}
+            disabled={loadingTimings}
+          >
             <option value="">Select Opening Time</option>
-            {timings.map((slot, idx) => <option key={idx} value={slot.openingTime}>{slot.openingTime}</option>)}
+            {timings.map((slot, idx) => (
+              <option key={idx} value={slot.openingTime}>
+                {slot.openingTime}
+              </option>
+            ))}
           </StyledSelect>
         </Field>
         <Field label="Closing Time" required error={errors.closingTime}>
-          <StyledSelect name="closingTime" value={formData.closingTime} error={errors.closingTime}
-            onChange={handleInputChange} disabled={loadingTimings}>
+          <StyledSelect
+            name="closingTime"
+            value={formData.closingTime}
+            error={errors.closingTime}
+            onChange={handleInputChange}
+            disabled={loadingTimings}
+          >
             <option value="">Select Closing Time</option>
-            {timings.map((slot, idx) => <option key={idx} value={slot.closingTime}>{slot.closingTime}</option>)}
+            {timings.map((slot, idx) => (
+              <option key={idx} value={slot.closingTime}>
+                {slot.closingTime}
+              </option>
+            ))}
           </StyledSelect>
         </Field>
         <Field label="License Number" error={errors.licenseNumber}>
-          <Input type="text" name="licenseNumber" value={formData.licenseNumber} error={errors.licenseNumber} onChange={handleInputChange} />
+          <Input
+            type="text"
+            name="licenseNumber"
+            value={formData.licenseNumber}
+            error={errors.licenseNumber}
+            onChange={handleInputChange}
+          />
         </Field>
         <Field label="Issuing Authority" error={errors.issuingAuthority}>
-          <Input type="text" name="issuingAuthority" value={formData.issuingAuthority} error={errors.issuingAuthority}
-            onChange={handleInputChange} onKeyDown={e => { if (/[0-9]/.test(e.key)) e.preventDefault() }} />
+          <Input
+            type="text"
+            name="issuingAuthority"
+            value={formData.issuingAuthority}
+            error={errors.issuingAuthority}
+            onChange={handleInputChange}
+            onKeyDown={(e) => {
+              if (/[0-9]/.test(e.key)) e.preventDefault()
+            }}
+          />
         </Field>
       </FieldGrid>
     </>
@@ -1003,11 +1594,20 @@ const AddClinic = ({ mode = 'add', initialData = {}, onSubmit }) => {
 
   const renderTab2 = () => (
     <>
-      <SectionHeading title="Clinic Configuration" subtitle="Subscription, medicines and operations settings" />
+      <SectionHeading
+        title="Clinic Configuration"
+        subtitle="Subscription, medicines and operations settings"
+      />
       <FieldGrid>
         <Field label="Clinic Type" error={errors.clinicType}>
-          <StyledSelect value={clinicTypeOption} error={errors.clinicType}
-            onChange={e => { setClinicTypeOption(e.target.value); setErrors(p => ({ ...p, clinicType: '' })) }}>
+          <StyledSelect
+            value={clinicTypeOption}
+            error={errors.clinicType}
+            onChange={(e) => {
+              setClinicTypeOption(e.target.value)
+              setErrors((p) => ({ ...p, clinicType: '' }))
+            }}
+          >
             <option value="">Select Type</option>
             <option value="Proprietorship">Proprietorship</option>
             <option value="Partnership">Partnership</option>
@@ -1016,23 +1616,40 @@ const AddClinic = ({ mode = 'add', initialData = {}, onSubmit }) => {
           </StyledSelect>
         </Field>
         <Field label="Medicines Sold On-Site" error={errors.medicinesSoldOnSite}>
-          <StyledSelect value={selectedOption} error={errors.medicinesSoldOnSite}
-            onChange={e => { setSelectedOption(e.target.value); setErrors(p => ({ ...p, medicinesSoldOnSite: '' })) }}>
+          <StyledSelect
+            value={selectedOption}
+            error={errors.medicinesSoldOnSite}
+            onChange={(e) => {
+              setSelectedOption(e.target.value)
+              setErrors((p) => ({ ...p, medicinesSoldOnSite: '' }))
+            }}
+          >
             <option value="">Select an option</option>
             <option value="Yes">Yes</option>
             <option value="No">No</option>
           </StyledSelect>
         </Field>
         <Field label="Clinic Has a Valid Pharmacist" error={errors.hasPharmacist}>
-          <StyledSelect value={selectedPharmacistOption} error={errors.hasPharmacist}
-            onChange={e => { setSelectedPharmacistOption(e.target.value); setErrors(p => ({ ...p, hasPharmacist: '' })) }}>
+          <StyledSelect
+            value={selectedPharmacistOption}
+            error={errors.hasPharmacist}
+            onChange={(e) => {
+              setSelectedPharmacistOption(e.target.value)
+              setErrors((p) => ({ ...p, hasPharmacist: '' }))
+            }}
+          >
             <option value="">Select an option</option>
             <option value="Yes">Yes</option>
             <option value="No">No</option>
           </StyledSelect>
         </Field>
         <Field label="Subscription" required error={errors.subscription}>
-          <StyledSelect name="subscription" value={formData.subscription} error={errors.subscription} onChange={handleInputChange}>
+          <StyledSelect
+            name="subscription"
+            value={formData.subscription}
+            error={errors.subscription}
+            onChange={handleInputChange}
+          >
             <option value="">Select Subscription</option>
             <option value="Basic">Basic</option>
             <option value="Pro">Pro</option>
@@ -1053,17 +1670,16 @@ const AddClinic = ({ mode = 'add', initialData = {}, onSubmit }) => {
             onChange={(e) => {
               const subscriptionType = e.target.value
 
-              const { startDate, endDate } =
-                calculateSubscriptionDates(subscriptionType)
+              const { startDate, endDate } = calculateSubscriptionDates(subscriptionType)
 
-              setFormData(prev => ({
+              setFormData((prev) => ({
                 ...prev,
                 subscriptionDates: subscriptionType,
                 subscriptionStartDate: startDate,
                 subscriptionEndDate: endDate,
               }))
 
-              setErrors(prev => ({
+              setErrors((prev) => ({
                 ...prev,
                 subscriptionDates: '',
               }))
@@ -1081,40 +1697,55 @@ const AddClinic = ({ mode = 'add', initialData = {}, onSubmit }) => {
             <option value="Fifth Year">Fifth Year</option>
           </StyledSelect>
 
-          {formData.subscriptionStartDate &&
-            formData.subscriptionEndDate && (
-              <div
-                style={{
-                  marginTop: '8px',
-                  padding: '8px 10px',
-                  borderRadius: t.radiusSm,
-                  backgroundColor: '#f0f4ff',
-                  border: `1px solid ${t.border}`,
-                  fontSize: '12px',
-                  color: t.primary,
-                  fontWeight: '600',
-                }}
-              >
-                📅 Start Date: {formData.subscriptionStartDate}
-                <br />
-                📅 End Date: {formData.subscriptionEndDate}
-              </div>
-            )}
+          {formData.subscriptionStartDate && formData.subscriptionEndDate && (
+            <div
+              style={{
+                marginTop: '8px',
+                padding: '8px 10px',
+                borderRadius: t.radiusSm,
+                backgroundColor: '#f0f4ff',
+                border: `1px solid ${t.border}`,
+                fontSize: '12px',
+                color: t.primary,
+                fontWeight: '600',
+              }}
+            >
+              📅 Start Date: {formData.subscriptionStartDate}
+              <br />
+              📅 End Date: {formData.subscriptionEndDate}
+            </div>
+          )}
         </Field>
 
-        <Field label="Consultation Expiration (days)" required error={errors.consultationExpiration}>
-          <Input type="text" name="consultationExpiration" value={formData.consultationExpiration}
-            error={errors.consultationExpiration} placeholder="01–99"
-            onChange={e => {
+        <Field
+          label="Consultation Expiration (days)"
+          required
+          error={errors.consultationExpiration}
+        >
+          <Input
+            type="text"
+            name="consultationExpiration"
+            value={formData.consultationExpiration}
+            error={errors.consultationExpiration}
+            placeholder="01–99"
+            onChange={(e) => {
               let v = e.target.value.replace(/\D/g, '')
               if (v.length > 2) v = v.slice(0, 2)
-              setFormData(p => ({ ...p, consultationExpiration: v }))
-              setErrors(p => ({ ...p, consultationExpiration: v ? '' : 'Required' }))
-            }} />
+              setFormData((p) => ({ ...p, consultationExpiration: v }))
+              setErrors((p) => ({ ...p, consultationExpiration: v ? '' : 'Required' }))
+            }}
+          />
         </Field>
         <Field label="No. of Free Follow Ups" required error={errors.freeFollowUps}>
-          <Input type="number" name="freeFollowUps" value={formData.freeFollowUps} error={errors.freeFollowUps}
-            min="0" placeholder="e.g. 2" onChange={handleInputChange} />
+          <Input
+            type="number"
+            name="freeFollowUps"
+            value={formData.freeFollowUps}
+            error={errors.freeFollowUps}
+            min="0"
+            placeholder="e.g. 2"
+            onChange={handleInputChange}
+          />
         </Field>
       </FieldGrid>
     </>
@@ -1125,30 +1756,67 @@ const AddClinic = ({ mode = 'add', initialData = {}, onSubmit }) => {
       <SectionHeading title="Location" subtitle="GPS coordinates for map integration" />
       <FieldGrid>
         <Field label="Latitude" required error={errors.latitude}>
-          <Input type="number" step="any" placeholder="e.g. 17.3850" value={formData.latitude || ''} error={errors.latitude}
-            onChange={e => {
+          <Input
+            type="number"
+            step="any"
+            placeholder="e.g. 17.3850"
+            value={formData.latitude || ''}
+            error={errors.latitude}
+            onChange={(e) => {
               const v = e.target.value
-              setFormData(p => ({ ...p, latitude: v }))
+              setFormData((p) => ({ ...p, latitude: v }))
               const lat = parseFloat(v)
-              setErrors(p => ({ ...p, latitude: !v ? 'Required' : isNaN(lat) || lat < -90 || lat > 90 ? 'Must be between -90 and 90' : '' }))
-            }} />
+              setErrors((p) => ({
+                ...p,
+                latitude: !v
+                  ? 'Required'
+                  : isNaN(lat) || lat < -90 || lat > 90
+                    ? 'Must be between -90 and 90'
+                    : '',
+              }))
+            }}
+          />
         </Field>
         <Field label="Longitude" required error={errors.longitude}>
-          <Input type="number" step="any" placeholder="e.g. 78.4867" value={formData.longitude || ''} error={errors.longitude}
-            onChange={e => {
+          <Input
+            type="number"
+            step="any"
+            placeholder="e.g. 78.4867"
+            value={formData.longitude || ''}
+            error={errors.longitude}
+            onChange={(e) => {
               const v = e.target.value
-              setFormData(p => ({ ...p, longitude: v }))
+              setFormData((p) => ({ ...p, longitude: v }))
               const lng = parseFloat(v)
-              setErrors(p => ({ ...p, longitude: !v ? 'Required' : isNaN(lng) || lng < -180 || lng > 180 ? 'Must be between -180 and 180' : '' }))
-            }} />
+              setErrors((p) => ({
+                ...p,
+                longitude: !v
+                  ? 'Required'
+                  : isNaN(lng) || lng < -180 || lng > 180
+                    ? 'Must be between -180 and 180'
+                    : '',
+              }))
+            }}
+          />
         </Field>
         <Field label="Virtual Clinic Tour URL" error={errors.walkthrough}>
-          <Input type="url" placeholder="https://example.com/tour" value={formData.walkthrough || ''} error={errors.walkthrough}
-            onChange={e => {
+          <Input
+            type="url"
+            placeholder="https://example.com/tour"
+            value={formData.walkthrough || ''}
+            error={errors.walkthrough}
+            onChange={(e) => {
               const v = e.target.value
-              setFormData(p => ({ ...p, walkthrough: v }))
-              if (v.trim()) { try { new URL(v) } catch { setErrors(p => ({ ...p, walkthrough: 'Enter a valid URL' })) } }
-            }} />
+              setFormData((p) => ({ ...p, walkthrough: v }))
+              if (v.trim()) {
+                try {
+                  new URL(v)
+                } catch {
+                  setErrors((p) => ({ ...p, walkthrough: 'Enter a valid URL' }))
+                }
+              }
+            }}
+          />
         </Field>
         <Field label="Clinic Location URL" error={errors.location}>
           <Input
@@ -1157,35 +1825,66 @@ const AddClinic = ({ mode = 'add', initialData = {}, onSubmit }) => {
             name="location"
             value={formData.location || ''}
             error={errors.location}
-            onChange={e => {
+            onChange={(e) => {
               const v = e.target.value
-              setFormData(p => ({ ...p, location: v }))
+              setFormData((p) => ({ ...p, location: v }))
               if (v.trim()) {
-                try { new URL(v); setErrors(p => ({ ...p, location: '' })) }
-                catch { setErrors(p => ({ ...p, location: 'Enter a valid URL' })) }
+                try {
+                  new URL(v)
+                  setErrors((p) => ({ ...p, location: '' }))
+                } catch {
+                  setErrors((p) => ({ ...p, location: 'Enter a valid URL' }))
+                }
               } else {
-                setErrors(p => ({ ...p, location: '' }))
+                setErrors((p) => ({ ...p, location: '' }))
               }
             }}
           />
         </Field>
         <Field label="💎 Loyalty Points (% per ₹100 Spent)">
-          <Input type="number" min="0" name="loyaltyPoints" placeholder="e.g. 2.5% per ₹100 spent" value={formData.loyaltyPoints || ''}
-            onChange={handleInputChange} />
+          <Input
+            type="number"
+            min="0"
+            name="loyaltyPoints"
+            placeholder="e.g. 2.5% per ₹100 spent"
+            value={formData.loyaltyPoints || ''}
+            onChange={handleInputChange}
+          />
         </Field>
       </FieldGrid>
 
       <Divider />
-      <SectionHeading title="Social Media Handles" subtitle="Optional — add your clinic's social profiles" />
+      <SectionHeading
+        title="Social Media Handles"
+        subtitle="Optional — add your clinic's social profiles"
+      />
       <FieldGrid cols={3}>
         <Field label="Instagram">
-          <Input type="text" name="instagramHandle" placeholder="@clinic_handle" value={formData.instagramHandle} onChange={handleInputChange} />
+          <Input
+            type="text"
+            name="instagramHandle"
+            placeholder="@clinic_handle"
+            value={formData.instagramHandle}
+            onChange={handleInputChange}
+          />
         </Field>
         <Field label="Facebook">
-          <Input type="text" name="facebookHandle" placeholder="facebook.com/clinic" value={formData.facebookHandle} onChange={handleInputChange} />
+          <Input
+            type="text"
+            name="facebookHandle"
+            placeholder="facebook.com/clinic"
+            value={formData.facebookHandle}
+            onChange={handleInputChange}
+          />
         </Field>
         <Field label="Twitter">
-          <Input type="text" name="twitterHandle" placeholder="@clinic_tweet" value={formData.twitterHandle} onChange={handleInputChange} />
+          <Input
+            type="text"
+            name="twitterHandle"
+            placeholder="@clinic_tweet"
+            value={formData.twitterHandle}
+            onChange={handleInputChange}
+          />
         </Field>
       </FieldGrid>
     </>
@@ -1193,78 +1892,222 @@ const AddClinic = ({ mode = 'add', initialData = {}, onSubmit }) => {
 
   const renderTab4 = () => (
     <>
-      <SectionHeading title="Documents & Certificates" subtitle="Max 250 KB per file (PDF, DOC, JPEG, PNG, ZIP)" />
+      <SectionHeading
+        title="Documents & Certificates"
+        subtitle="Max 250 KB per file (PDF, DOC, JPEG, PNG, ZIP)"
+      />
       <FieldGrid>
-        <FileField label="Clinic Logo" name="hospitalLogo" accept=".jpeg,.jpg,.png"
-          required error={errors.hospitalLogo} formData={formData} setFormData={setFormData}
-          setErrors={setErrors} inputRef={refs.hospitalLogo} />
-        <FileField label="Clinic Contract" name="hospitalContract"
-          required={false} error={errors.hospitalContract} formData={formData} setFormData={setFormData}
-          setErrors={setErrors} inputRef={refs.clinicContract} />
-        <FileField label="Letter at LOGO" name="hospitalDocuments" accept=".pdf,.doc,.docx,.jpeg,.png,.zip"
-          required={false} error={errors.hospitalDocuments} formData={formData} setFormData={setFormData}
-          setErrors={setErrors} inputRef={refs.hospitalDocuments} />
-        <FileField label="Clinical Establishment Registration" name="clinicalEstablishmentCertificate"
-          required={false} error={errors.clinicalEstablishmentCertificate} formData={formData} setFormData={setFormData}
-          setErrors={setErrors} inputRef={refs.clinicalEstablishmentCertificate} />
-        <FileField label="Offer at LOGO" name="businessRegistrationCertificate"
-          required={false} error={errors.businessRegistrationCertificate} formData={formData} setFormData={setFormData}
-          setErrors={setErrors} inputRef={refs.businessRegistrationCertificate} />
-        <FileField label="Biomedical Waste Management Auth" name="biomedicalWasteManagementAuth"
+        <FileField
+          label="Clinic Logo"
+          name="hospitalLogo"
+          accept=".jpeg,.jpg,.png"
+          required
+          error={errors.hospitalLogo}
+          formData={formData}
+          setFormData={setFormData}
+          setErrors={setErrors}
+          inputRef={refs.hospitalLogo}
+        />
+        <FileField
+          label="Clinic Contract"
+          name="hospitalContract"
+          required={false}
+          error={errors.hospitalContract}
+          formData={formData}
+          setFormData={setFormData}
+          setErrors={setErrors}
+          inputRef={refs.clinicContract}
+        />
+        <FileField
+          label="Letter at LOGO"
+          name="hospitalDocuments"
+          accept=".pdf,.doc,.docx,.jpeg,.png,.zip"
+          required={false}
+          error={errors.hospitalDocuments}
+          formData={formData}
+          setFormData={setFormData}
+          setErrors={setErrors}
+          inputRef={refs.hospitalDocuments}
+        />
+        <FileField
+          label="Clinical Establishment Registration"
+          name="clinicalEstablishmentCertificate"
+          required={false}
+          error={errors.clinicalEstablishmentCertificate}
+          formData={formData}
+          setFormData={setFormData}
+          setErrors={setErrors}
+          inputRef={refs.clinicalEstablishmentCertificate}
+        />
+        <FileField
+          label="Offer at LOGO"
+          name="businessRegistrationCertificate"
+          required={false}
+          error={errors.businessRegistrationCertificate}
+          formData={formData}
+          setFormData={setFormData}
+          setErrors={setErrors}
+          inputRef={refs.businessRegistrationCertificate}
+        />
+        <FileField
+          label="Biomedical Waste Management Auth"
+          name="biomedicalWasteManagementAuth"
           tooltip="Issued by State Pollution Control Board (SPCB)"
-          required={false} error={errors.biomedicalWasteManagementAuth} formData={formData} setFormData={setFormData}
-          setErrors={setErrors} inputRef={refs.biomedicalWasteManagementAuth} />
-        <FileField label="Trade Licence / Shop & Establishment" name="tradeLicense"
-          required={false} error={errors.tradeLicense} formData={formData} setFormData={setFormData}
-          setErrors={setErrors} inputRef={refs.tradeLicence} />
-        <FileField label="Fire Safety Certificate" name="fireSafetyCertificate"
-          required={false} error={errors.fireSafetyCertificate} formData={formData} setFormData={setFormData}
-          setErrors={setErrors} inputRef={refs.fireSafetyCertificate} />
-        <FileField label="GST Registration Certificate" name="gstRegistrationCertificate"
-          required={false} error={errors.gstRegistrationCertificate} formData={formData} setFormData={setFormData}
-          setErrors={setErrors} inputRef={refs.gstRegistrationCertificate} />
-        <FileField label="Professional Indemnity Insurance" name="professionalIndemnityInsurance"
-          required={false} error={errors.professionalIndemnityInsurance} formData={formData} setFormData={setFormData}
-          setErrors={setErrors} inputRef={refs.professionalIndemnityInsurance} />
+          required={false}
+          error={errors.biomedicalWasteManagementAuth}
+          formData={formData}
+          setFormData={setFormData}
+          setErrors={setErrors}
+          inputRef={refs.biomedicalWasteManagementAuth}
+        />
+        <FileField
+          label="Trade Licence / Shop & Establishment"
+          name="tradeLicense"
+          required={false}
+          error={errors.tradeLicense}
+          formData={formData}
+          setFormData={setFormData}
+          setErrors={setErrors}
+          inputRef={refs.tradeLicence}
+        />
+        <FileField
+          label="Fire Safety Certificate"
+          name="fireSafetyCertificate"
+          required={false}
+          error={errors.fireSafetyCertificate}
+          formData={formData}
+          setFormData={setFormData}
+          setErrors={setErrors}
+          inputRef={refs.fireSafetyCertificate}
+        />
+        <FileField
+          label="GST Registration Certificate"
+          name="gstRegistrationCertificate"
+          required={false}
+          error={errors.gstRegistrationCertificate}
+          formData={formData}
+          setFormData={setFormData}
+          setErrors={setErrors}
+          inputRef={refs.gstRegistrationCertificate}
+        />
+        <FileField
+          label="Professional Indemnity Insurance"
+          name="professionalIndemnityInsurance"
+          required={false}
+          error={errors.professionalIndemnityInsurance}
+          formData={formData}
+          setFormData={setFormData}
+          setErrors={setErrors}
+          inputRef={refs.professionalIndemnityInsurance}
+        />
       </FieldGrid>
 
       {selectedOption === 'Yes' && (
         <>
           <SectionHeading title="Drug Licence Documents" />
           <FieldGrid>
-            <FileField label="Drug Licence Certificate" name="drugLicenseCertificate"
-              required={false} error={errors.drugLicenseCertificate} formData={formData} setFormData={setFormData}
-              setErrors={setErrors} inputRef={refs.drugLicenseCertificate} />
-            <FileField label="Drug Licence Form Type 20/21" name="drugLicenseFormType"
-              required={false} error={errors.drugLicenseFormType} formData={formData} setFormData={setFormData}
-              setErrors={setErrors} inputRef={refs.drugLicenseFormType} />
+            <FileField
+              label="Drug Licence Certificate"
+              name="drugLicenseCertificate"
+              required={false}
+              error={errors.drugLicenseCertificate}
+              formData={formData}
+              setFormData={setFormData}
+              setErrors={setErrors}
+              inputRef={refs.drugLicenseCertificate}
+            />
+            <FileField
+              label="Drug Licence Form Type 20/21"
+              name="drugLicenseFormType"
+              required={false}
+              error={errors.drugLicenseFormType}
+              formData={formData}
+              setFormData={setFormData}
+              setErrors={setErrors}
+              inputRef={refs.drugLicenseFormType}
+            />
           </FieldGrid>
         </>
       )}
 
       {selectedPharmacistOption === 'Yes' && (
         <FieldGrid>
-          <FileField label="Pharmacist Certificate" name="pharmacistCertificate"
-            required={false} error={errors.pharmacistCertificate} formData={formData} setFormData={setFormData}
-            setErrors={setErrors} inputRef={refs.pharmacistCertificate} />
+          <FileField
+            label="Pharmacist Certificate"
+            name="pharmacistCertificate"
+            required={false}
+            error={errors.pharmacistCertificate}
+            formData={formData}
+            setFormData={setFormData}
+            setErrors={setErrors}
+            inputRef={refs.pharmacistCertificate}
+          />
           <div />
         </FieldGrid>
       )}
 
       <div style={{ marginBottom: '16px' }}>
         <FieldLabel>Others (NABH / Aesthetic Training)</FieldLabel>
-        <label style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', padding: '5px 12px', borderRadius: t.radiusSm, border: `1px solid ${t.border}`, backgroundColor: '#fff', fontSize: '12px', fontWeight: '600', color: t.text, cursor: 'pointer' }}>
+        <label
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '5px',
+            padding: '5px 12px',
+            borderRadius: t.radiusSm,
+            border: `1px solid ${t.border}`,
+            backgroundColor: '#fff',
+            fontSize: '12px',
+            fontWeight: '600',
+            color: t.text,
+            cursor: 'pointer',
+          }}
+        >
           📎 Choose Files (up to 6)
-          <input type="file" name="others" multiple accept=".pdf,.doc,.docx,.png,.jpg,.jpeg,.zip"
-            style={{ display: 'none' }} onChange={e => handleAppendFiles(e, 'others', 6)} />
+          <input
+            type="file"
+            name="others"
+            multiple
+            accept=".pdf,.doc,.docx,.png,.jpg,.jpeg,.zip"
+            style={{ display: 'none' }}
+            onChange={(e) => handleAppendFiles(e, 'others', 6)}
+          />
         </label>
         {Array.isArray(formData.others) && formData.others.length > 0 && (
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginTop: '8px' }}>
             {formData.others.map((file, index) => (
-              <div key={index} style={{ display: 'flex', alignItems: 'center', gap: '5px', padding: '4px 10px', borderRadius: '20px', backgroundColor: '#e0f2fe', border: '1px solid #7dd3fc', fontSize: '11px', color: '#0369a1' }}>
+              <div
+                key={index}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '5px',
+                  padding: '4px 10px',
+                  borderRadius: '20px',
+                  backgroundColor: '#e0f2fe',
+                  border: '1px solid #7dd3fc',
+                  fontSize: '11px',
+                  color: '#0369a1',
+                }}
+              >
                 <span>{file?.name || `File ${index + 1}`}</span>
-                <button type="button" onClick={() => setFormData(p => ({ ...p, others: p.others.filter((_, i) => i !== index) }))}
-                  style={{ background: 'none', border: 'none', cursor: 'pointer', color: t.danger, padding: 0, fontWeight: '700', fontSize: '14px' }}>×</button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setFormData((p) => ({ ...p, others: p.others.filter((_, i) => i !== index) }))
+                  }
+                  style={{
+                    background: 'none',
+                    border: 'none',
+                    cursor: 'pointer',
+                    color: t.danger,
+                    padding: 0,
+                    fontWeight: '700',
+                    fontSize: '14px',
+                  }}
+                >
+                  ×
+                </button>
               </div>
             ))}
           </div>
@@ -1276,15 +2119,31 @@ const AddClinic = ({ mode = 'add', initialData = {}, onSubmit }) => {
 
   const renderTab5 = () => (
     <>
-      <SectionHeading title="NABH Score" subtitle="Complete the questionnaire to generate your score" />
+      <SectionHeading
+        title="NABH Score"
+        subtitle="Complete the questionnaire to generate your score"
+      />
       <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '8px' }}>
         {nabhScore !== null && (
-          <div style={{ padding: '6px 16px', borderRadius: '20px', backgroundColor: '#dcfce7', border: '1px solid #86efac', fontSize: '14px', fontWeight: '700', color: t.success }}>
+          <div
+            style={{
+              padding: '6px 16px',
+              borderRadius: '20px',
+              backgroundColor: '#dcfce7',
+              border: '1px solid #86efac',
+              fontSize: '14px',
+              fontWeight: '700',
+              color: t.success,
+            }}
+          >
             Score: {nabhScore}
           </div>
         )}
-        <Btn onClick={() => !nabhSubmitted && setShowNabhModal(true)} disabled={nabhSubmitted}
-          variant={nabhSubmitted ? 'secondary' : 'primary'}>
+        <Btn
+          onClick={() => !nabhSubmitted && setShowNabhModal(true)}
+          disabled={nabhSubmitted}
+          variant={nabhSubmitted ? 'secondary' : 'primary'}
+        >
           {nabhSubmitted ? '✓ Questionnaire Submitted' : 'Open NABH Questionnaire'}
         </Btn>
         {mode === 'edit' && nabhSubmitted && (
@@ -1298,26 +2157,46 @@ const AddClinic = ({ mode = 'add', initialData = {}, onSubmit }) => {
   )
 
   const renderTab6 = () => {
-    const mergedPermissions = mergePermissionTemplates(masterPermissions, formData.permissions || {})
-    const backendFeatures = Object.keys(mergedPermissions)
+    const mergedPermissions = mergePermissionTemplates(
+      masterPermissions,
+      formData.permissions || {},
+    )
+    const backendFeatures = Object.keys(mergedPermissions).filter(
+      (feature) =>
+        !specializationKeySet.has(feature) &&
+        !isLegacySpecializationKey(feature, mergedPermissions[feature]) &&
+        Array.isArray(mergedPermissions[feature]),
+    )
     const hasPermissions = backendFeatures.length > 0
-    const planLabel = mode === 'edit' ? (initialData?.subscription || formData.subscription) : formData.subscription
+    const planLabel =
+      mode === 'edit' ? initialData?.subscription || formData.subscription : formData.subscription
 
     return (
       <>
         <SectionHeading
           title="Clinic Permissions"
-          subtitle={planLabel
-            ? `Defaults loaded from the ${planLabel} plan — customize as needed`
-            : 'Select a Subscription plan in Configuration to load its default permissions'}
+          subtitle={
+            planLabel
+              ? `Defaults loaded from the ${planLabel} plan — customize as needed`
+              : 'Select a Subscription plan in Configuration to load its default permissions'
+          }
         />
 
         {loadingPermissions ? (
-          <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '40px 0' }}>
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'center',
+              alignItems: 'center',
+              padding: '40px 0',
+            }}
+          >
             <div className="spinner-border text-primary" role="status">
               <span className="visually-hidden">Loading...</span>
             </div>
-            <span style={{ marginLeft: '10px', color: t.textMuted, fontSize: '14px' }}>Loading permissions...</span>
+            <span style={{ marginLeft: '10px', color: t.textMuted, fontSize: '14px' }}>
+              Loading permissions...
+            </span>
           </div>
         ) : (
           <div>
@@ -1333,41 +2212,113 @@ const AddClinic = ({ mode = 'add', initialData = {}, onSubmit }) => {
             </div> */}
 
             {!hasPermissions ? (
-              <div style={{ padding: '30px', textAlign: 'center', backgroundColor: t.surface, borderRadius: t.radiusSm, border: `1px dashed ${t.border}`, marginTop: '16px' }}>
-                <div style={{ fontSize: '14px', fontWeight: '600', color: t.textMuted }}>No permissions added yet</div>
+              <div
+                style={{
+                  padding: '30px',
+                  textAlign: 'center',
+                  backgroundColor: t.surface,
+                  borderRadius: t.radiusSm,
+                  border: `1px dashed ${t.border}`,
+                  marginTop: '16px',
+                }}
+              >
+                <div style={{ fontSize: '14px', fontWeight: '600', color: t.textMuted }}>
+                  No permissions added yet
+                </div>
                 <div style={{ fontSize: '12px', color: t.textLight, marginTop: '4px' }}>
                   {planLabel
                     ? `The ${planLabel} plan has no default features configured — type a feature name above to add one.`
-                    : 'Select a Subscription plan above, or type a feature name to add it to this clinic\'s permissions.'}
+                    : "Select a Subscription plan above, or type a feature name to add it to this clinic's permissions."}
                 </div>
               </div>
             ) : (
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '16px', marginTop: '16px' }}>
-                {backendFeatures.map(feature => {
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))',
+                  gap: '14px',
+                  marginTop: '16px',
+                }}
+              >
+                {backendFeatures.map((feature) => {
                   const assignedActions = mergedPermissions[feature] || []
                   const featureAvailableActions = ['create', 'read', 'update', 'delete']
                   const actionsToRender = featureAvailableActions
 
                   const isFeatureChecked = assignedActions.length > 0
-                  const allSelected = isFeatureChecked && assignedActions.length === actionsToRender.length
+                  const allSelected =
+                    isFeatureChecked && assignedActions.length === actionsToRender.length
                   return (
-                    <div key={feature} style={{ width: '48%', padding: '12px', border: `1px solid ${t.border}`, borderRadius: t.radiusSm, backgroundColor: '#fff' }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-                        <label style={{ fontSize: '14px', fontWeight: '700', color: t.text, display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', margin: 0 }}>
-                          <input type="checkbox" checked={isFeatureChecked} onChange={() => handleFeatureToggle(feature)} style={{ accentColor: t.primary, width: '16px', height: '16px' }} />
+                    <div
+                      key={feature}
+                      style={{
+                        padding: '12px',
+                        border: `1px solid ${t.border}`,
+                        borderRadius: t.radiusSm,
+                        backgroundColor: '#fff',
+                      }}
+                    >
+                      <div
+                        style={{
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          alignItems: 'center',
+                          marginBottom: '8px',
+                        }}
+                      >
+                        <label
+                          style={{
+                            fontSize: '14px',
+                            fontWeight: '700',
+                            color: t.text,
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '8px',
+                            cursor: 'pointer',
+                            margin: 0,
+                          }}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={isFeatureChecked}
+                            onChange={() => handleFeatureToggle(feature)}
+                            style={{ accentColor: t.primary, width: '16px', height: '16px' }}
+                          />
                           {feature}
                         </label>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                           {isFeatureChecked && (
-                            <label style={{ fontSize: '12px', color: t.textMuted, display: 'flex', alignItems: 'center', gap: '4px', cursor: 'pointer', margin: 0 }}>
-                              <input type="checkbox" checked={allSelected} onChange={() => toggleAllActions(feature)} style={{ accentColor: t.primary }} />
+                            <label
+                              style={{
+                                fontSize: '12px',
+                                color: t.textMuted,
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '4px',
+                                cursor: 'pointer',
+                                margin: 0,
+                              }}
+                            >
+                              <input
+                                type="checkbox"
+                                checked={allSelected}
+                                onChange={() => toggleAllActions(feature)}
+                                style={{ accentColor: t.primary }}
+                              />
                               Select All
                             </label>
                           )}
                           <button
                             type="button"
                             onClick={() => handleDeleteFeature(feature)}
-                            style={{ background: 'none', border: 'none', color: '#ef4444', cursor: 'pointer', fontSize: '16px', fontWeight: 'bold' }}
+                            style={{
+                              background: 'none',
+                              border: 'none',
+                              color: '#ef4444',
+                              cursor: 'pointer',
+                              fontSize: '16px',
+                              fontWeight: 'bold',
+                            }}
                             title="Remove Feature"
                           >
                             ×
@@ -1375,10 +2326,33 @@ const AddClinic = ({ mode = 'add', initialData = {}, onSubmit }) => {
                         </div>
                       </div>
                       {isFeatureChecked && (
-                        <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', marginTop: '12px' }}>
-                          {actionsToRender.map(action => (
-                            <label key={action} style={{ fontSize: '12px', color: t.text, display: 'flex', alignItems: 'center', gap: '4px', cursor: 'pointer', margin: 0 }}>
-                              <input type="checkbox" checked={assignedActions.includes(action)} onChange={() => togglePermission(feature, action)} style={{ accentColor: t.primary }} />
+                        <div
+                          style={{
+                            display: 'flex',
+                            gap: '12px',
+                            flexWrap: 'wrap',
+                            marginTop: '12px',
+                          }}
+                        >
+                          {actionsToRender.map((action) => (
+                            <label
+                              key={action}
+                              style={{
+                                fontSize: '12px',
+                                color: t.text,
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '4px',
+                                cursor: 'pointer',
+                                margin: 0,
+                              }}
+                            >
+                              <input
+                                type="checkbox"
+                                checked={assignedActions.includes(action)}
+                                onChange={() => togglePermission(feature, action)}
+                                style={{ accentColor: t.primary }}
+                              />
                               <span style={{ textTransform: 'capitalize' }}>{action}</span>
                             </label>
                           ))}
@@ -1389,25 +2363,59 @@ const AddClinic = ({ mode = 'add', initialData = {}, onSubmit }) => {
                 })}
               </div>
             )}
+
+            <SpecializationPermissionsSection
+              value={mergedPermissions}
+              onChange={(nextPermissions) =>
+                setFormData((prev) => ({
+                  ...prev,
+                  permissions: nextPermissions,
+                }))
+              }
+              onCatalogLoaded={(keys) => setSpecializationKeySet(keys)}
+              title="Specialization & SOAP Notes Permissions"
+              subtitle="Select specializations and individual SOAP assessment questions permitted for this clinic."
+            />
           </div>
         )}
       </>
     )
   }
 
-  const tabContent = [renderTab0, renderTab1, renderTab2, renderTab3, renderTab4, renderTab5, renderTab6]
+  const tabContent = [
+    renderTab0,
+    renderTab1,
+    renderTab2,
+    renderTab3,
+    renderTab4,
+    renderTab5,
+    renderTab6,
+  ]
   const isLastTab = activeTab === TABS.length - 1
 
   /* ── Render ── */
   return (
     <div style={{ minHeight: '100vh', padding: '20px', color: t.text }}>
-      <ToastContainer />
-
       {/* Page Header */}
-      <div style={{ backgroundColor: t.primary, borderRadius: t.radius, padding: '14px 20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', boxShadow: t.shadowMd }}>
+      <div
+        style={{
+          backgroundColor: t.primary,
+          borderRadius: t.radius,
+          padding: '14px 20px',
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          marginBottom: '16px',
+          boxShadow: t.shadowMd,
+        }}
+      >
         <div>
-          <div style={{ fontSize: '11px', color: 'rgba(255,255,255,0.7)', fontWeight: '500' }}>CLINIC MANAGEMENT</div>
-          <div style={{ fontSize: '15px', fontWeight: '700', color: '#fff' }}>{mode === 'edit' ? 'Edit Clinic' : 'Add New Clinic'}</div>
+          <div style={{ fontSize: '11px', color: 'rgba(255,255,255,0.7)', fontWeight: '500' }}>
+            CLINIC MANAGEMENT
+          </div>
+          <div style={{ fontSize: '15px', fontWeight: '700', color: '#fff' }}>
+            {mode === 'edit' ? 'Edit Clinic' : 'Add New Clinic'}
+          </div>
         </div>
         <div style={{ fontSize: '12px', color: 'rgba(255,255,255,0.6)' }}>
           Step {activeTab + 1} of {TABS.length}
@@ -1415,7 +2423,16 @@ const AddClinic = ({ mode = 'add', initialData = {}, onSubmit }) => {
       </div>
 
       {/* Tab Navigation */}
-      <div style={{ backgroundColor: '#fff', borderRadius: t.radius, boxShadow: t.shadow, border: `1px solid ${t.border}`, marginBottom: '2px', overflow: 'hidden' }}>
+      <div
+        style={{
+          backgroundColor: '#fff',
+          borderRadius: t.radius,
+          boxShadow: t.shadow,
+          border: `1px solid ${t.border}`,
+          marginBottom: '2px',
+          overflow: 'hidden',
+        }}
+      >
         <div style={{ display: 'flex', overflowX: 'auto', borderBottom: `2px solid ${t.border}` }}>
           {TABS.map((tab) => {
             const isActive = activeTab === tab.id
@@ -1443,17 +2460,31 @@ const AddClinic = ({ mode = 'add', initialData = {}, onSubmit }) => {
                 }}
               >
                 {/* Step indicator circle */}
-                <div style={{
-                  width: '24px', height: '24px', borderRadius: '50%',
-                  display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  fontSize: '11px', fontWeight: '700',
-                  backgroundColor: isCompleted ? t.success : isActive ? t.primary : t.border,
-                  color: isCompleted || isActive ? '#fff' : t.textMuted,
-                  flexShrink: 0,
-                }}>
+                <div
+                  style={{
+                    width: '24px',
+                    height: '24px',
+                    borderRadius: '50%',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    fontSize: '11px',
+                    fontWeight: '700',
+                    backgroundColor: isCompleted ? t.success : isActive ? t.primary : t.border,
+                    color: isCompleted || isActive ? '#fff' : t.textMuted,
+                    flexShrink: 0,
+                  }}
+                >
                   {isCompleted ? '✓' : tab.id + 1}
                 </div>
-                <span style={{ fontSize: '11px', fontWeight: isActive ? '700' : '500', color: isActive ? t.primary : isCompleted ? t.success : t.textMuted, whiteSpace: 'nowrap' }}>
+                <span
+                  style={{
+                    fontSize: '11px',
+                    fontWeight: isActive ? '700' : '500',
+                    color: isActive ? t.primary : isCompleted ? t.success : t.textMuted,
+                    whiteSpace: 'nowrap',
+                  }}
+                >
                   {tab.icon} {tab.label}
                 </span>
               </button>
@@ -1463,22 +2494,39 @@ const AddClinic = ({ mode = 'add', initialData = {}, onSubmit }) => {
       </div>
 
       {/* Tab Content Card */}
-      <div style={{ backgroundColor: '#fff', color: t.text, borderRadius: t.radius, boxShadow: t.shadow, border: `1px solid ${t.border}`, overflow: 'hidden' }}>
+      <div
+        style={{
+          backgroundColor: '#fff',
+          color: t.text,
+          borderRadius: t.radius,
+          boxShadow: t.shadow,
+          border: `1px solid ${t.border}`,
+          overflow: 'hidden',
+        }}
+      >
         <CForm
           onSubmit={handleSubmit}
           onKeyDown={(e) => {
-            if (e.key === "Enter") {
-              e.preventDefault();
+            if (e.key === 'Enter') {
+              e.preventDefault()
             }
           }}
-          style={{ padding: "24px" }}
+          style={{ padding: '24px' }}
         >
-
           {/* Render active tab content */}
           {tabContent[activeTab]()}
 
           {/* Navigation Buttons */}
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: '20px', marginTop: '8px', borderTop: `1px solid ${t.border}` }}>
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              paddingTop: '20px',
+              marginTop: '8px',
+              borderTop: `1px solid ${t.border}`,
+            }}
+          >
             <div>
               {activeTab > 0 && (
                 <Btn variant="secondary" onClick={handleBack}>
@@ -1487,28 +2535,27 @@ const AddClinic = ({ mode = 'add', initialData = {}, onSubmit }) => {
               )}
             </div>
             <div style={{ display: 'flex', gap: '10px' }}>
-              <Btn variant="secondary" onClick={() => navigate('/clinic-management')}>Cancel</Btn>
+              <Btn variant="secondary" onClick={() => navigate('/clinic-management')}>
+                Cancel
+              </Btn>
               {!isLastTab ? (
                 <Btn onClick={handleNext} variant="primary">
                   Next →
                 </Btn>
               ) : (
-                <Btn
-                  type="button"
-                  variant="success"
-                  disabled={isSubmitting}
-                  onClick={handleSubmit}
-                >
+                <Btn type="button" variant="success" disabled={isSubmitting} onClick={handleSubmit}>
                   {isSubmitting ? (
                     <>
                       <span
                         className="spinner-border spinner-border-sm me-1"
-                        style={{ width: "12px", height: "12px" }}
+                        style={{ width: '12px', height: '12px' }}
                       />
                       {/* Saving... */}
                     </>
+                  ) : mode === 'edit' ? (
+                    '✓ Update Clinic'
                   ) : (
-                    mode === 'edit' ? '✓ Update Clinic' : '✓ Save Clinic'
+                    '✓ Save Clinic'
                   )}
                 </Btn>
               )}
@@ -1518,35 +2565,93 @@ const AddClinic = ({ mode = 'add', initialData = {}, onSubmit }) => {
       </div>
 
       {/* NABH Modal */}
-      <CModal visible={showNabhModal} onClose={() => setShowNabhModal(false)} size="lg" backdrop="static">
+      <CModal
+        visible={showNabhModal}
+        onClose={() => setShowNabhModal(false)}
+        size="lg"
+        backdrop="static"
+      >
         <CModalHeader style={{ borderBottom: `1px solid ${t.border}`, padding: '14px 20px' }}>
-          <CModalTitle style={{ fontSize: '14px', fontWeight: '700', color: t.text }}>NABH Questionnaire</CModalTitle>
+          <CModalTitle style={{ fontSize: '14px', fontWeight: '700', color: t.text }}>
+            NABH Questionnaire
+          </CModalTitle>
         </CModalHeader>
         <CModalBody style={{ padding: '20px', maxHeight: '60vh', overflowY: 'auto' }}>
           {nabhQuestions.map((question, index) => (
-            <div key={index} style={{ padding: '14px 16px', marginBottom: '10px', backgroundColor: t.surface, borderRadius: t.radiusSm, border: `1px solid ${t.border}` }}>
-              <div style={{ fontSize: '13px', fontWeight: '600', color: t.text, marginBottom: '10px' }}>
+            <div
+              key={index}
+              style={{
+                padding: '14px 16px',
+                marginBottom: '10px',
+                backgroundColor: t.surface,
+                borderRadius: t.radiusSm,
+                border: `1px solid ${t.border}`,
+              }}
+            >
+              <div
+                style={{ fontSize: '13px', fontWeight: '600', color: t.text, marginBottom: '10px' }}
+              >
                 {index + 1}. {question}
               </div>
               <div style={{ display: 'flex', gap: '20px' }}>
-                <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px', fontWeight: '500', color: t.text, cursor: 'pointer' }}>
-                  <input type="radio" name={`nabh-${index}`} style={{ accentColor: t.primary }}
+                <label
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                    fontSize: '13px',
+                    fontWeight: '500',
+                    color: t.text,
+                    cursor: 'pointer',
+                  }}
+                >
+                  <input
+                    type="radio"
+                    name={`nabh-${index}`}
+                    style={{ accentColor: t.primary }}
                     checked={nabhAnswers[index] === true}
-                    onChange={() => { const u = [...nabhAnswers]; u[index] = true; setNabhAnswers(u) }} />
+                    onChange={() => {
+                      const u = [...nabhAnswers]
+                      u[index] = true
+                      setNabhAnswers(u)
+                    }}
+                  />
                   Yes
                 </label>
-                <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px', fontWeight: '500', color: t.text, cursor: 'pointer' }}>
-                  <input type="radio" name={`nabh-${index}`} style={{ accentColor: t.primary }}
+                <label
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                    fontSize: '13px',
+                    fontWeight: '500',
+                    color: t.text,
+                    cursor: 'pointer',
+                  }}
+                >
+                  <input
+                    type="radio"
+                    name={`nabh-${index}`}
+                    style={{ accentColor: t.primary }}
                     checked={nabhAnswers[index] === false}
-                    onChange={() => { const u = [...nabhAnswers]; u[index] = false; setNabhAnswers(u) }} />
+                    onChange={() => {
+                      const u = [...nabhAnswers]
+                      u[index] = false
+                      setNabhAnswers(u)
+                    }}
+                  />
                   No
                 </label>
               </div>
             </div>
           ))}
         </CModalBody>
-        <CModalFooter style={{ borderTop: `1px solid ${t.border}`, padding: '12px 20px', gap: '8px' }}>
-          <Btn variant="secondary" onClick={() => setShowNabhModal(false)}>Close</Btn>
+        <CModalFooter
+          style={{ borderTop: `1px solid ${t.border}`, padding: '12px 20px', gap: '8px' }}
+        >
+          <Btn variant="secondary" onClick={() => setShowNabhModal(false)}>
+            Close
+          </Btn>
           <Btn onClick={handleNabhSubmit}>Submit Answers</Btn>
         </CModalFooter>
       </CModal>

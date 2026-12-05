@@ -40,7 +40,7 @@ import {
 } from 'lucide-react'
 import { ConfirmationModal } from '../../Utils/ConfirmationDelete'
 import { COLORS } from '../../Constant/Themes'
-import Logo from '../../assets/images/DermaLogo.png'
+import Logo from '../../assets/images/PhysioEliteLogo.png'
 import { jsPDF } from 'jspdf'
 import html2canvas from 'html2canvas'
 

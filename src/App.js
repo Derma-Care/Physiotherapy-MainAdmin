@@ -7,7 +7,7 @@ import './scss/style.scss'
 import { ToastContainer } from 'react-toastify'
 import 'react-toastify/dist/ReactToastify.css'
 import ProtectedRoute from './components/ProtectedRoute'
-import Logo from './assets/images/DermaCareNoBG.png'
+import Logo from './assets/images/PhysioEliteLogo.png'
 import MaintenanceScreen from './components/MaintenanceScreen'
 
 // ✅ Import HospitalProvider

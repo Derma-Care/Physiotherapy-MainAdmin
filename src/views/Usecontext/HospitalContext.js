@@ -43,12 +43,11 @@ export const HospitalProvider = ({ children }) => {
     if (!id) return
     setLoading(true)
     try {
-      const res = await http.get(`clinic-admin/getClinic/${id}`)
+      const res = await http.get(`admin/getClinicById/${id}`)
       if (res.status === 200 && res.data) {
         setSelectedHospital(res.data)
       }
       return res.data // ✅ return data here
-      console.log(res.data)
     } catch (err) {
       console.error(err)
       setErrorMessage('Error fetching hospital data.')
@@ -59,12 +58,16 @@ export const HospitalProvider = ({ children }) => {
 
   // Fetch doctors by hospital and branch
   const fetchDoctors = useCallback(async () => {
-    if (!hospitalId) return
+    const currentHospitalId = hospitalId || localStorage.getItem('HospitalId')
+    if (!currentHospitalId) return
     setLoading(true)
     try {
       const branchId = localStorage.getItem('branchId')
-      const hospitalId = localStorage.getItem('HospitalId')
-      const res = await http.get(`clinic-admin/${getDoctorByClinicId}/${hospitalId}/${branchId}`)
+      let endpoint = `admin/doctors/hospitalById/${currentHospitalId}`
+      if (branchId && branchId !== 'null' && branchId !== 'undefined') {
+        endpoint = `admin/getDoctorsByHospitalIdAndBranchId/${currentHospitalId}/${branchId}`
+      }
+      const res = await http.get(endpoint)
       if (res.status === 200 && res.data) setDoctorData(res.data)
     } catch (err) {
       console.error(err)
@@ -72,7 +75,7 @@ export const HospitalProvider = ({ children }) => {
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [hospitalId])
 
 
 
