@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react'
+import axios from 'axios'
 import {
   CRow, CCol, CSpinner,
   CModal, CModalHeader, CModalBody, CModalFooter,
@@ -6,6 +7,7 @@ import {
   CTableBody, CTableDataCell,
 } from '@coreui/react'
 import { useNavigate } from 'react-router-dom'
+import { BASE_URL } from '../../baseUrl'
 import {
   fetchBranchById, createNewBranch, updateBranchData,
   deleteBranchById, fetchBranchByBranchId,
@@ -46,10 +48,22 @@ const SectionBar = ({ text }) => (
   </div>
 )
 
-const AddBranchForm = ({ clinicId }) => {
+// Backend flag names for clinic branch limit & reached status
+const BRANCH_LIMIT_KEY = 'branchLimit'
+const BRANCH_LIMIT_REACHED_KEY = 'isbranchReachedLimit'
+
+const AddBranchForm = ({
+  clinicId,
+  branchLimit: propBranchLimit,
+  subscription: propSubscription,
+  isbranchReachedLimit: propIsBranchReachedLimit,
+}) => {
   const navigate = useNavigate()
 
   const [branches, setBranches]           = useState([])
+  const [clinicBranchLimit, setClinicBranchLimit] = useState(propBranchLimit)
+  const [clinicSubscription, setClinicSubscription] = useState(propSubscription)
+  const [backendLimitReached, setBackendLimitReached] = useState(propIsBranchReachedLimit)
   const [loading, setLoading]             = useState(true)
   const [submitLoading, setSubmitLoading] = useState(false)
   const [error, setError]                 = useState('')
@@ -75,7 +89,37 @@ const AddBranchForm = ({ clinicId }) => {
   const [formData, setFormData] = useState(initialForm)
 
   /* ── load ── */
+  const loadClinicLimit = async () => {
+    if (!clinicId) return
+    try {
+      const res = await axios.get(`${BASE_URL}/admin/getClinicById/${clinicId}`)
+      const data = res?.data?.data
+      if (data) {
+        setClinicBranchLimit(data[BRANCH_LIMIT_KEY])
+        setClinicSubscription(data.subscription)
+        if (typeof data[BRANCH_LIMIT_REACHED_KEY] === 'boolean') {
+          setBackendLimitReached(data[BRANCH_LIMIT_REACHED_KEY])
+        }
+      }
+    } catch (err) {
+      console.error('Failed to fetch clinic branch limit:', err)
+    }
+  }
+
   useEffect(() => { loadBranches() }, [])
+  useEffect(() => {
+    setClinicBranchLimit(propBranchLimit)
+  }, [propBranchLimit])
+  useEffect(() => {
+    setClinicSubscription(propSubscription)
+  }, [propSubscription])
+  useEffect(() => {
+    setBackendLimitReached(propIsBranchReachedLimit)
+  }, [propIsBranchReachedLimit])
+  useEffect(() => {
+    if (!clinicId) return
+    loadClinicLimit()
+  }, [clinicId])
   useEffect(() => {
     const onRefresh = () => { loadBranches() }
     window.addEventListener('clinic:branches:refresh', onRefresh)
@@ -88,7 +132,13 @@ const AddBranchForm = ({ clinicId }) => {
     try {
       setLoading(true)
       const res = await fetchBranchById(clinicId)
-      setBranches(Array.isArray(res.data) ? res.data : [])
+      const branchList = Array.isArray(res?.data) ? res.data : []
+      setBranches(branchList)
+      if (typeof res?.[BRANCH_LIMIT_REACHED_KEY] === 'boolean') {
+        setBackendLimitReached(res[BRANCH_LIMIT_REACHED_KEY])
+      } else if (typeof res?.data?.[BRANCH_LIMIT_REACHED_KEY] === 'boolean') {
+        setBackendLimitReached(res.data[BRANCH_LIMIT_REACHED_KEY])
+      }
       setError('')
     } catch { setError('Failed to load branches.') }
     finally { setLoading(false) }
@@ -154,7 +204,25 @@ const buildBranchPayload = (currentData) => {
     return Object.keys(errs).length === 0
   }
 
+const parsedLimit =
+  clinicBranchLimit !== undefined && clinicBranchLimit !== null && clinicBranchLimit !== ''
+    ? parseInt(clinicBranchLimit, 10)
+    : null
+const isUnlimited = clinicSubscription === 'Enterprise' || parsedLimit === -1
+const fallbackLimitReached =
+  parsedLimit !== null &&
+  !Number.isNaN(parsedLimit) &&
+  parsedLimit >= 0 &&
+  branches.length >= parsedLimit
+const isBranchLimitReached =
+  !isUnlimited &&
+  (typeof backendLimitReached === 'boolean' ? backendLimitReached : fallbackLimitReached)
+
 const handleSubmit = async () => {
+  if (!editingBranch && isBranchLimitReached) {
+    flash(setError, `Branch limit (${parsedLimit}) reached. Cannot add more branches.`)
+    return
+  }
   if (!validateForm()) return
   try {
     setSubmitLoading(true)
@@ -172,7 +240,7 @@ const handleSubmit = async () => {
     setModalVisible(false)
     resetForm()
     setEditingBranch(null)
-    loadBranches()
+    await Promise.all([loadBranches(), loadClinicLimit()])
     try { window.dispatchEvent(new Event('clinic:branches:refresh')) } catch (e) { /* ignore */ }
   } catch (err) {
     flash(setError, `Error ${editingBranch ? 'updating' : 'creating'} branch: ${err.message}`)
@@ -186,7 +254,7 @@ const handleSubmit = async () => {
       await deleteBranchById(deletingBranch.branchId)
       flash(setSuccess, 'Branch deleted successfully!')
       setDeleteModalVisible(false)
-      loadBranches()
+      await Promise.all([loadBranches(), loadClinicLimit()])
     } catch (err) {
       flash(setError, `Error deleting branch: ${err.message}`)
     } finally { setSubmitLoading(false) }
@@ -213,6 +281,7 @@ const handleSubmit = async () => {
   }
 
   const handleAddNew = () => {
+    if (isBranchLimitReached) return
     setEditingBranch(null)
     resetForm()
     setValidationErrors({})
@@ -324,22 +393,41 @@ const handleSubmit = async () => {
           <h6 style={{ margin: 0, color: '#1a3a6b', fontWeight: '700', fontSize: '15px' }}>Branch Management</h6>
           <p style={{ margin: '2px 0 0', fontSize: '12px', color: '#6b7280' }}>
             {filteredBranches.length} branch{filteredBranches.length !== 1 ? 'es' : ''} found
+            {isUnlimited
+              ? ' · Unlimited branches'
+              : parsedLimit !== null && !Number.isNaN(parsedLimit) && parsedLimit >= 0
+                ? ` · Limit: ${branches.length}/${parsedLimit}`
+                : ''}
           </p>
         </div>
-        <button
-          onClick={handleAddNew}
-          style={{
-            display: 'inline-flex', alignItems: 'center', gap: '7px',
-            padding: '8px 18px', borderRadius: '10px',
-            background: '#1a3a6b', color: '#fff', border: 'none',
-            fontWeight: '600', fontSize: '13px', cursor: 'pointer',
-            boxShadow: '0 4px 12px rgba(24,95,165,0.28)', transition: 'background 0.15s',
-          }}
-          onMouseOver={(e) => (e.currentTarget.style.background = '#0c447c')}
-          onMouseOut={(e) => (e.currentTarget.style.background = '#1a3a6b')}
-        >
-          <Plus size={15} /> Add New Branch
-        </button>
+        {isBranchLimitReached ? (
+          <span style={{
+            display: 'inline-flex', alignItems: 'center', gap: '6px',
+            padding: '7px 14px', borderRadius: '10px',
+            background: '#fef3c7', border: '1px solid #fde68a',
+            color: '#92400e', fontWeight: '600', fontSize: '12px',
+          }}>
+            Branch Limit Reached
+            {parsedLimit !== null && !Number.isNaN(parsedLimit)
+              ? ` (${branches.length}/${parsedLimit})`
+              : ''}
+          </span>
+        ) : (
+          <button
+            onClick={handleAddNew}
+            style={{
+              display: 'inline-flex', alignItems: 'center', gap: '7px',
+              padding: '8px 18px', borderRadius: '10px',
+              background: '#1a3a6b', color: '#fff', border: 'none',
+              fontWeight: '600', fontSize: '13px', cursor: 'pointer',
+              boxShadow: '0 4px 12px rgba(24,95,165,0.28)', transition: 'background 0.15s',
+            }}
+            onMouseOver={(e) => (e.currentTarget.style.background = '#0c447c')}
+            onMouseOut={(e) => (e.currentTarget.style.background = '#1a3a6b')}
+          >
+            <Plus size={15} /> Add New Branch
+          </button>
+        )}
       </div>
 
       {/* ── Search + Filter bar ── */}

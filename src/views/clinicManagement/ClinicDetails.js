@@ -1472,7 +1472,14 @@ const ClinicDetails = () => {
               </div>
             )}
 
-            {activeTab === 2 && <AddBranchForm clinicId={hospitalId} />}
+            {activeTab === 2 && (
+              <AddBranchForm
+                clinicId={hospitalId}
+                branchLimit={clinicData?.branchLimit}
+                subscription={clinicData?.subscription}
+                isbranchReachedLimit={clinicData?.isbranchReachedLimit}
+              />
+            )}
 
             {activeTab === 3 && (
               <ClinicPermissionsTab

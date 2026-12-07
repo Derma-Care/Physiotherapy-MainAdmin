@@ -1724,7 +1724,7 @@ const AddClinic = ({ mode = 'add', initialData = {}, onSubmit }) => {
             }}
           >
             <option value="">Select Subscription</option>
-            <option value="Basic [Clinic Essentials]">Basic</option>
+            <option value="Basic">Basic [Clinic Essentials]</option>
             <option value="Pro">Pro</option>
             <option value="Elite">Elite</option>
             <option value="Enterprise">Enterprise</option>
