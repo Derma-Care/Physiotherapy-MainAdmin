@@ -705,11 +705,74 @@ const AddClinic = ({ mode = 'add', initialData = {}, onSubmit }) => {
   const [specializationKeySet, setSpecializationKeySet] = useState(new Set())
   const [specializationCatalog, setSpecializationCatalog] = useState([])
 
+  const isSpecSelectedInList = (selectedSpecs = [], spec) =>
+    (Array.isArray(selectedSpecs) ? selectedSpecs : []).some(
+      (s) =>
+        s?._id === spec.specializationId ||
+        s?.specializationId === spec.specializationId ||
+        s?.id === spec.specializationId ||
+        (s?.specializationName &&
+          spec.specializationName &&
+          s.specializationName.toLowerCase() === spec.specializationName.toLowerCase()),
+    )
+
+  const stripSpecializationKeys = (perms = {}, keySet = specializationKeySet) =>
+    Object.fromEntries(
+      Object.entries(perms || {}).filter(
+        ([k, v]) => !keySet.has(k) && !isLegacySpecializationKey(k, v),
+      ),
+    )
+
+  const applySelectedSpecializationsToPermissions = (
+    basePermissions = {},
+    selectedSpecs = [],
+    catalog = [],
+  ) => {
+    const ALL_ACTIONS = ['create', 'read', 'update', 'delete']
+    const next = { ...(basePermissions || {}) }
+    const safeSelected = Array.isArray(selectedSpecs) ? selectedSpecs : []
+
+    safeSelected.forEach((sel) => {
+      const specId = sel?._id || sel?.specializationId || sel?.id
+      const specName = sel?.specializationName || sel?.heading || sel?.name
+      const matched = catalog.find(
+        (c) =>
+          (specId && c.specializationId === specId) ||
+          (specName &&
+            c.specializationName?.toLowerCase() === String(specName).toLowerCase()),
+      )
+      const resolvedSpecId = matched?.specializationId || specId
+      if (!resolvedSpecId) return
+
+      next[resolvedSpecId] = [...ALL_ACTIONS]
+      if (matched && Array.isArray(matched.fields)) {
+        matched.fields.forEach((field) => {
+          next[field.fieldId] = [...ALL_ACTIONS]
+        })
+      }
+    })
+
+    return next
+  }
+
   useEffect(() => {
     fetchSpecializationCatalog(false)
       .then((data) => {
+        const fullKeySet = buildSpecializationKeySet(data)
         setSpecializationCatalog(data)
-        setSpecializationKeySet(buildSpecializationKeySet(data))
+        setSpecializationKeySet(fullKeySet)
+        setFormData((prev) => {
+          if (mode === 'edit') return prev
+          const stripped = stripSpecializationKeys(prev.permissions || {}, fullKeySet)
+          return {
+            ...prev,
+            permissions: applySelectedSpecializationsToPermissions(
+              stripped,
+              prev.specialization,
+              data,
+            ),
+          }
+        })
       })
       .catch((err) => {
         console.warn('Failed to load specialization catalog in AddClinic:', err)
@@ -720,14 +783,19 @@ const AddClinic = ({ mode = 'add', initialData = {}, onSubmit }) => {
     const ALL_ACTIONS = ['create', 'read', 'update', 'delete']
     setFormData((prev) => {
       const currentSpecs = Array.isArray(prev.specialization) ? prev.specialization : []
-      const exists = currentSpecs.some(
-        (s) => s?._id === spec.specializationId || s?.specializationId === spec.specializationId,
-      )
+      const exists = isSpecSelectedInList(currentSpecs, spec)
 
       const nextSpecs = exists
         ? currentSpecs.filter(
           (s) =>
-            s?._id !== spec.specializationId && s?.specializationId !== spec.specializationId,
+            s?._id !== spec.specializationId &&
+            s?.specializationId !== spec.specializationId &&
+            s?.id !== spec.specializationId &&
+            !(
+              s?.specializationName &&
+              spec.specializationName &&
+              s.specializationName.toLowerCase() === spec.specializationName.toLowerCase()
+            ),
         )
         : [
           ...currentSpecs,
@@ -775,8 +843,6 @@ const AddClinic = ({ mode = 'add', initialData = {}, onSubmit }) => {
         merged[feature] = Array.isArray(clinicPermissions[feature])
           ? [...clinicPermissions[feature]]
           : []
-      } else if (specializationKeySet.has(feature) && Array.isArray(masterPermissions[feature])) {
-        merged[feature] = [...masterPermissions[feature]]
       } else {
         merged[feature] = []
       }
@@ -838,10 +904,24 @@ const AddClinic = ({ mode = 'add', initialData = {}, onSubmit }) => {
     if (!formData.subscription) return
     const planTemplate = planPermissionsData[formData.subscription] || {}
     setMasterPermissions(planTemplate)
-    setFormData((prev) => ({
-      ...prev,
-      permissions: JSON.parse(JSON.stringify(planTemplate)),
-    }))
+    const fullKeySet =
+      specializationCatalog.length > 0
+        ? buildSpecializationKeySet(specializationCatalog)
+        : specializationKeySet
+    setFormData((prev) => {
+      const baseWithoutSpecs = stripSpecializationKeys(
+        JSON.parse(JSON.stringify(planTemplate)),
+        fullKeySet,
+      )
+      return {
+        ...prev,
+        permissions: applySelectedSpecializationsToPermissions(
+          baseWithoutSpecs,
+          prev.specialization,
+          specializationCatalog,
+        ),
+      }
+    })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [formData.subscription, planPermissionsData, mode])
 
@@ -1535,11 +1615,7 @@ const AddClinic = ({ mode = 'add', initialData = {}, onSubmit }) => {
           }}
         >
           {specializationCatalog.map((spec) => {
-            const selected = (Array.isArray(formData.specialization) ? formData.specialization : []).some(
-              (s) =>
-                s?._id === spec.specializationId ||
-                s?.specializationId === spec.specializationId,
-            )
+            const selected = isSpecSelectedInList(formData.specialization, spec)
             return (
               <label
                 key={spec.specializationId}
@@ -2489,14 +2565,30 @@ const AddClinic = ({ mode = 'add', initialData = {}, onSubmit }) => {
             <SpecializationPermissionsSection
               value={mergedPermissions}
               onChange={(nextPermissions) =>
-                setFormData((prev) => ({
-                  ...prev,
-                  permissions: nextPermissions,
-                }))
+                setFormData((prev) => {
+                  const syncedSpecs =
+                    specializationCatalog.length > 0
+                      ? specializationCatalog
+                          .filter(
+                            (spec) =>
+                              Array.isArray(nextPermissions[spec.specializationId]) &&
+                              nextPermissions[spec.specializationId].length > 0,
+                          )
+                          .map((spec) => ({
+                            _id: spec.specializationId,
+                            specializationName: spec.specializationName,
+                          }))
+                      : prev.specialization
+                  return {
+                    ...prev,
+                    specialization: syncedSpecs,
+                    permissions: nextPermissions,
+                  }
+                })
               }
               onCatalogLoaded={(keys) => setSpecializationKeySet(keys)}
               title="Specialization & SOAP Notes Permissions"
-              subtitle="Select specializations and individual SOAP assessment questions permitted for this clinic."
+              subtitle="Specializations selected in Basic Info are checked below. You can also check or uncheck any specialization to update permissions."
             />
           </div>
         )}

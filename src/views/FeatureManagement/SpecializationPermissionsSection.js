@@ -1,6 +1,18 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import axios from 'axios'
-import { ChevronDown, ChevronRight, ClipboardList, RefreshCw, Search } from 'lucide-react'
+import {
+  Check,
+  CheckCheck,
+  ChevronDown,
+  ChevronRight,
+  ChevronsDownUp,
+  ChevronsUpDown,
+  ClipboardList,
+  RefreshCw,
+  Search,
+  X,
+  XCircle,
+} from 'lucide-react'
 import { MainAdmin_URL } from '../../baseUrl'
 
 const SOAP_GROUP_ORDER = ['Subjective', 'Objective', 'Assessment', 'Plan', 'General']
@@ -12,6 +24,49 @@ const SOAP_GROUP_LABELS = {
   Assessment: 'Assessment (A)',
   Plan: 'Plan (P)',
   General: 'General / Other',
+}
+
+const SOAP_GROUP_STYLE = {
+  Subjective: {
+    badge: 'S',
+    color: '#0284c7',
+    bg: '#f0f9ff',
+    headerBg: '#e0f2fe',
+    border: '#bae6fd',
+    activeBorder: '#38bdf8',
+  },
+  Objective: {
+    badge: 'O',
+    color: '#4f46e5',
+    bg: '#eef2ff',
+    headerBg: '#e0e7ff',
+    border: '#c7d2fe',
+    activeBorder: '#818cf8',
+  },
+  Assessment: {
+    badge: 'A',
+    color: '#d97706',
+    bg: '#fffbeb',
+    headerBg: '#fef3c7',
+    border: '#fde68a',
+    activeBorder: '#fbbf24',
+  },
+  Plan: {
+    badge: 'P',
+    color: '#059669',
+    bg: '#ecfdf5',
+    headerBg: '#d1fae5',
+    border: '#a7f3d0',
+    activeBorder: '#34d399',
+  },
+  General: {
+    badge: 'G',
+    color: '#475569',
+    bg: '#f8fafc',
+    headerBg: '#f1f5f9',
+    border: '#cbd5e1',
+    activeBorder: '#94a3b8',
+  },
 }
 
 const getSoapGroup = (label = '') => {
@@ -113,15 +168,15 @@ export const fetchSpecializationCatalog = async (force = false) => {
 /**
  * Shared permission picker for Specializations and their SOAP Notes fields/questions.
  * Stores every checked specialization and every checked field as a standard
- * `key: ["create", "read", "update", "delete"]` entry in the permissions map:
- *  - Specialization: `"Orthopedic Physiotherapy": ["create", "read", "update", "delete"]`
- *  - Field: `"Orthopedic Physiotherapy - S - Chief Complaint": ["create", "read", "update", "delete"]`
+ * `key: ["create", "read", "update", "delete"]` entry in the permissions map.
  */
 const SpecializationPermissionsSection = ({
   value = {},
   onChange,
   onCatalogLoaded,
   disabled = false,
+  visibleSpecializationIds = null,
+  emptySelectedMessage = 'No specializations selected. Select specializations in Basic Info to configure their SOAP assessment permissions.',
   title = 'Specialization & SOAP Notes Permissions',
   subtitle = 'Select specializations and individual SOAP assessment questions permitted for this plan/clinic.',
 }) => {
@@ -131,6 +186,7 @@ const SpecializationPermissionsSection = ({
   const [searchTerm, setSearchTerm] = useState('')
   const [expandedSpecs, setExpandedSpecs] = useState({})
   const [expandedGroups, setExpandedGroups] = useState({})
+  const [activeSoapFilter, setActiveSoapFilter] = useState({})
 
   const loadCatalog = async (force = false) => {
     setLoading(true)
@@ -159,10 +215,20 @@ const SpecializationPermissionsSection = ({
   const isKeyChecked = (key) =>
     Array.isArray(safePermissions[key]) && safePermissions[key].length > 0
 
+  const visibleCatalog = useMemo(() => {
+    if (!Array.isArray(visibleSpecializationIds)) return catalog
+    const allowed = new Set(visibleSpecializationIds.map((id) => String(id)))
+    return catalog.filter(
+      (spec) =>
+        allowed.has(String(spec.specializationId)) ||
+        allowed.has(String(spec.specializationName)),
+    )
+  }, [catalog, visibleSpecializationIds])
+
   const filteredCatalog = useMemo(() => {
     const q = searchTerm.trim().toLowerCase()
-    if (!q) return catalog
-    return catalog
+    if (!q) return visibleCatalog
+    return visibleCatalog
       .map((spec) => {
         const specMatches =
           spec.specializationName.toLowerCase().includes(q) ||
@@ -177,7 +243,7 @@ const SpecializationPermissionsSection = ({
         return null
       })
       .filter(Boolean)
-  }, [catalog, searchTerm])
+  }, [visibleCatalog, searchTerm])
 
   const emitChange = (nextMap) => {
     if (disabled || !onChange) return
@@ -234,9 +300,10 @@ const SpecializationPermissionsSection = ({
       setKeyPermission(next, getFieldPermissionKey(spec, field), target)
     })
 
-    const anyFieldChecked = spec.fields.some((f) =>
-      Array.isArray(next[getFieldPermissionKey(spec, f)]) &&
-      next[getFieldPermissionKey(spec, f)].length > 0,
+    const anyFieldChecked = spec.fields.some(
+      (f) =>
+        Array.isArray(next[getFieldPermissionKey(spec, f)]) &&
+        next[getFieldPermissionKey(spec, f)].length > 0,
     )
     if (anyFieldChecked) {
       setKeyPermission(next, specKey, true)
@@ -258,14 +325,83 @@ const SpecializationPermissionsSection = ({
     emitChange(next)
   }
 
+  const toggleAllCatalog = (enableAll) => {
+    if (disabled || filteredCatalog.length === 0) return
+    const next = { ...safePermissions }
+    filteredCatalog.forEach((spec) => {
+      setKeyPermission(next, getSpecPermissionKey(spec), enableAll)
+      spec.fields.forEach((field) => {
+        setKeyPermission(next, getFieldPermissionKey(spec, field), enableAll)
+      })
+    })
+    emitChange(next)
+  }
+
+  const anyExpanded = filteredCatalog.some((s) => Boolean(expandedSpecs[s.specializationId]))
+
+  const handleToggleExpandAll = () => {
+    if (anyExpanded) {
+      setExpandedSpecs({})
+    } else {
+      const next = {}
+      filteredCatalog.forEach((s) => {
+        next[s.specializationId] = true
+      })
+      setExpandedSpecs(next)
+    }
+  }
+
+  // Summary counts across visible catalog
+  const enabledSpecsCount = visibleCatalog.filter((s) =>
+    isKeyChecked(getSpecPermissionKey(s)),
+  ).length
+  const totalQuestionsCount = visibleCatalog.reduce((acc, s) => acc + s.fields.length, 0)
+  const enabledQuestionsCount = visibleCatalog.reduce(
+    (acc, s) =>
+      acc + s.fields.filter((f) => isKeyChecked(getFieldPermissionKey(s, f))).length,
+    0,
+  )
+
   return (
-    <div
-      style={{
-        marginTop: '28px',
-        paddingTop: '24px',
-        borderTop: '2px solid #f1f5f9',
-      }}
-    >
+    <div style={{ marginTop: '14px' }}>
+      <style>{`
+        .sps-spec-card {
+          border: 1.5px solid #e2e8f0;
+          border-radius: 12px;
+          background: #ffffff;
+          overflow: hidden;
+          transition: border-color 0.2s ease, box-shadow 0.2s ease;
+        }
+        .sps-spec-card:hover {
+          border-color: #cbd5e1;
+          box-shadow: 0 3px 10px rgba(15, 23, 42, 0.04);
+        }
+        .sps-field-chip {
+          display: flex;
+          align-items: flex-start;
+          justify-content: space-between;
+          gap: 8px;
+          padding: 8px 11px;
+          border-radius: 8px;
+          transition: all 0.15s ease;
+          user-select: none;
+        }
+        .sps-field-chip:hover:not(.sps-disabled) {
+          transform: translateY(-1px);
+          box-shadow: 0 2px 5px rgba(15, 23, 42, 0.05);
+        }
+        .sps-disabled {
+          cursor: not-allowed !important;
+          opacity: 0.75;
+        }
+        .sps-search:focus {
+          border-color: #185fa5 !important;
+          box-shadow: 0 0 0 3px rgba(24, 95, 165, 0.12) !important;
+          outline: none;
+        }
+      `}</style>
+
+      {/* ── Section Header & Summary ── */}
       <div
         style={{
           display: 'flex',
@@ -273,30 +409,59 @@ const SpecializationPermissionsSection = ({
           alignItems: 'center',
           flexWrap: 'wrap',
           gap: '12px',
-          marginBottom: '16px',
+          marginBottom: '14px',
+          padding: '14px 16px',
+          borderRadius: '12px',
+          background: 'linear-gradient(to right, #f8fafc, #f0f9ff)',
+          border: '1px solid #e2e8f0',
         }}
       >
-        <div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
           <div
             style={{
+              width: '38px',
+              height: '38px',
+              borderRadius: '10px',
+              background: 'linear-gradient(135deg, #185fa5 0%, #1e3a8a 100%)',
+              color: '#ffffff',
               display: 'flex',
               alignItems: 'center',
-              gap: '8px',
-              fontSize: '18px',
-              fontWeight: '700',
-              color: '#0f172a',
+              justifyContent: 'center',
+              flexShrink: 0,
+              boxShadow: '0 3px 8px rgba(24, 95, 165, 0.22)',
             }}
           >
-            <ClipboardList size={20} color="#1e3a8a" />
-            <span>{title}</span>
+            <ClipboardList size={19} />
           </div>
-          <div style={{ fontSize: '13px', color: '#64748b', marginTop: '2px' }}>{subtitle}</div>
+          <div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+              <span style={{ fontSize: '16px', fontWeight: '800', color: '#0f172a' }}>{title}</span>
+              {!loading && visibleCatalog.length > 0 && (
+                <span
+                  style={{
+                    fontSize: '11px',
+                    fontWeight: '700',
+                    color: '#0369a1',
+                    backgroundColor: '#e0f2fe',
+                    border: '1px solid #bae6fd',
+                    padding: '2px 9px',
+                    borderRadius: '999px',
+                  }}
+                >
+                  {enabledSpecsCount}/{visibleCatalog.length} Specializations ·{' '}
+                  {enabledQuestionsCount}/{totalQuestionsCount} Questions
+                </span>
+              )}
+            </div>
+            <div style={{ fontSize: '12px', color: '#64748b', marginTop: '2px' }}>{subtitle}</div>
+          </div>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+        {/* Toolbar Controls */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
           <div style={{ position: 'relative' }}>
             <Search
-              size={15}
+              size={14}
               color="#94a3b8"
               style={{
                 position: 'absolute',
@@ -310,41 +475,134 @@ const SpecializationPermissionsSection = ({
               placeholder="Search specialization or question..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
+              className="sps-search"
               style={{
-                padding: '7px 12px 7px 32px',
+                padding: '6px 28px 6px 30px',
                 borderRadius: '8px',
-                border: '1px solid #e2e8f0',
-                fontSize: '13px',
-                width: '250px',
-                outline: 'none',
+                border: '1.5px solid #cbd5e1',
+                fontSize: '12.5px',
+                width: '235px',
+                backgroundColor: '#ffffff',
+                color: '#0f172a',
               }}
             />
+            {searchTerm && (
+              <button
+                type="button"
+                onClick={() => setSearchTerm('')}
+                style={{
+                  position: 'absolute',
+                  right: '8px',
+                  top: '50%',
+                  transform: 'translateY(-50%)',
+                  background: 'none',
+                  border: 'none',
+                  cursor: 'pointer',
+                  color: '#94a3b8',
+                  padding: 0,
+                  display: 'flex',
+                }}
+              >
+                <X size={13} />
+              </button>
+            )}
           </div>
+
+          {!disabled && filteredCatalog.length > 0 && (
+            <>
+              <button
+                type="button"
+                onClick={() => toggleAllCatalog(true)}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '4px',
+                  padding: '6px 10px',
+                  borderRadius: '7px',
+                  border: '1px solid #a7f3d0',
+                  backgroundColor: '#ecfdf5',
+                  color: '#059669',
+                  fontSize: '12px',
+                  fontWeight: '600',
+                  cursor: 'pointer',
+                }}
+                title="Enable all specializations and SOAP questions"
+              >
+                <CheckCheck size={13} /> Grant All
+              </button>
+              <button
+                type="button"
+                onClick={() => toggleAllCatalog(false)}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '4px',
+                  padding: '6px 10px',
+                  borderRadius: '7px',
+                  border: '1px solid #fecaca',
+                  backgroundColor: '#fef2f2',
+                  color: '#dc2626',
+                  fontSize: '12px',
+                  fontWeight: '600',
+                  cursor: 'pointer',
+                }}
+                title="Clear all specialization and SOAP permissions"
+              >
+                <XCircle size={13} /> Clear
+              </button>
+            </>
+          )}
+
+          {filteredCatalog.length > 0 && (
+            <button
+              type="button"
+              onClick={handleToggleExpandAll}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '5px',
+                padding: '6px 11px',
+                borderRadius: '7px',
+                border: '1px solid #cbd5e1',
+                backgroundColor: '#ffffff',
+                color: '#334155',
+                fontSize: '12px',
+                fontWeight: '600',
+                cursor: 'pointer',
+              }}
+              title={anyExpanded ? 'Collapse all specializations' : 'Expand all specializations'}
+            >
+              {anyExpanded ? <ChevronsDownUp size={13} /> : <ChevronsUpDown size={13} />}
+              {anyExpanded ? 'Collapse' : 'Expand All'}
+            </button>
+          )}
+
           <button
             type="button"
             onClick={() => loadCatalog(true)}
             disabled={loading}
             title="Refresh Specializations"
             style={{
-              display: 'flex',
+              display: 'inline-flex',
               alignItems: 'center',
               gap: '5px',
-              padding: '7px 12px',
-              borderRadius: '8px',
-              border: '1px solid #e2e8f0',
-              backgroundColor: '#fff',
+              padding: '6px 11px',
+              borderRadius: '7px',
+              border: '1px solid #cbd5e1',
+              backgroundColor: '#ffffff',
               color: '#334155',
               fontSize: '12px',
               fontWeight: '600',
               cursor: loading ? 'wait' : 'pointer',
             }}
           >
-            <RefreshCw size={14} />
+            <RefreshCw size={13} style={{ animation: loading ? 'spin 1s linear infinite' : 'none' }} />
             Refresh
           </button>
         </div>
       </div>
 
+      {/* ── Content Body ── */}
       {loading ? (
         <div
           style={{
@@ -354,6 +612,7 @@ const SpecializationPermissionsSection = ({
             border: '1px dashed #cbd5e1',
             borderRadius: '10px',
             backgroundColor: '#f8fafc',
+            fontSize: '13px',
           }}
         >
           Loading specializations and SOAP fields...
@@ -384,19 +643,23 @@ const SpecializationPermissionsSection = ({
             fontSize: '13px',
           }}
         >
-          No specializations match your search.
+          {Array.isArray(visibleSpecializationIds) && visibleCatalog.length === 0
+            ? emptySelectedMessage
+            : 'No specializations match your search.'}
         </div>
       ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
           {filteredCatalog.map((spec) => {
             const specKey = getSpecPermissionKey(spec)
             const isSpecEnabled = isKeyChecked(specKey)
-            const isExpanded = Boolean(expandedSpecs[spec.specializationId])
+            const isSearching = Boolean(searchTerm.trim())
+            const isExpanded = isSearching || Boolean(expandedSpecs[spec.specializationId])
             const totalFields = spec.fields.length
             const selectedCount = spec.fields.filter((f) =>
               isKeyChecked(getFieldPermissionKey(spec, f)),
             ).length
             const allSelected = isSpecEnabled && totalFields > 0 && selectedCount === totalFields
+            const pct = totalFields > 0 ? Math.round((selectedCount / totalFields) * 100) : 0
 
             const groupedFields = SOAP_GROUP_ORDER.reduce((acc, group) => {
               const items = spec.fields.filter((f) => getSoapGroup(f.label) === group)
@@ -404,136 +667,275 @@ const SpecializationPermissionsSection = ({
               return acc
             }, {})
 
+            const availableGroups = Object.keys(groupedFields)
+            const selectedSoapTab = activeSoapFilter[spec.specializationId] || 'ALL'
+            const groupsToRender =
+              selectedSoapTab === 'ALL'
+                ? Object.entries(groupedFields)
+                : Object.entries(groupedFields).filter(([g]) => g === selectedSoapTab)
+
             return (
               <div
                 key={spec.specializationId}
+                className="sps-spec-card"
                 style={{
-                  border: '1px solid #e2e8f0',
-                  borderRadius: '10px',
-                  backgroundColor: '#ffffff',
-                  overflow: 'hidden',
+                  borderColor: isSpecEnabled ? '#bfdbfe' : '#e2e8f0',
                 }}
               >
-                {/* Specialization Header */}
+                {/* Specialization Header Row */}
                 <div
                   style={{
                     display: 'flex',
                     justifyContent: 'space-between',
                     alignItems: 'center',
-                    padding: '12px 16px',
+                    flexWrap: 'wrap',
+                    gap: '10px',
+                    padding: '10px 14px',
                     backgroundColor: isExpanded ? '#f8fafc' : '#ffffff',
                     borderBottom: isExpanded ? '1px solid #e2e8f0' : 'none',
                   }}
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '10px',
+                      minWidth: 0,
+                      flex: '1 1 260px',
+                    }}
+                  >
                     <button
                       type="button"
                       onClick={() =>
                         setExpandedSpecs((prev) => ({
                           ...prev,
-                          [spec.specializationId]: !prev[spec.specializationId],
+                          [spec.specializationId]: !isExpanded,
                         }))
                       }
                       style={{
-                        border: 'none',
-                        background: 'transparent',
-                        padding: '4px',
+                        border: '1px solid #e2e8f0',
+                        borderRadius: '6px',
+                        background: '#ffffff',
+                        width: '26px',
+                        height: '26px',
                         cursor: 'pointer',
-                        display: 'flex',
+                        display: 'inline-flex',
                         alignItems: 'center',
-                        color: '#64748b',
+                        justifyContent: 'center',
+                        color: '#475569',
+                        flexShrink: 0,
                       }}
                       title={isExpanded ? 'Collapse' : 'Expand SOAP questions'}
                     >
-                      {isExpanded ? <ChevronDown size={18} /> : <ChevronRight size={18} />}
+                      {isExpanded ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
                     </button>
 
-                    <label
+                    {/* Enable / Disable Specialization Pill */}
+                    <button
+                      type="button"
+                      onClick={() => toggleSpecialization(spec)}
+                      disabled={disabled}
+                      className={disabled ? 'sps-disabled' : ''}
                       style={{
-                        display: 'flex',
+                        display: 'inline-flex',
                         alignItems: 'center',
-                        gap: '10px',
-                        margin: 0,
-                        cursor: disabled ? 'not-allowed' : 'pointer',
+                        gap: '7px',
+                        padding: '4px 10px',
+                        borderRadius: '7px',
+                        border: `1.5px solid ${isSpecEnabled ? '#3b82f6' : '#cbd5e1'}`,
+                        backgroundColor: isSpecEnabled ? '#eff6ff' : '#ffffff',
+                        color: isSpecEnabled ? '#1d4ed8' : '#64748b',
                         fontWeight: '700',
-                        fontSize: '14px',
-                        color: isSpecEnabled ? '#0f172a' : '#64748b',
+                        fontSize: '13px',
+                        cursor: disabled ? 'not-allowed' : 'pointer',
                       }}
                     >
-                      <input
-                        type="checkbox"
-                        checked={isSpecEnabled}
-                        onChange={() => toggleSpecialization(spec)}
-                        disabled={disabled}
+                      <span
                         style={{
-                          width: '17px',
-                          height: '17px',
-                          accentColor: '#1e3a8a',
-                          cursor: disabled ? 'not-allowed' : 'pointer',
+                          width: '15px',
+                          height: '15px',
+                          borderRadius: '4px',
+                          border: `1.5px solid ${isSpecEnabled ? '#2563eb' : '#cbd5e1'}`,
+                          backgroundColor: isSpecEnabled ? '#2563eb' : '#ffffff',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          color: '#ffffff',
+                          flexShrink: 0,
                         }}
-                      />
+                      >
+                        {isSpecEnabled && <Check size={11} strokeWidth={3} />}
+                      </span>
                       <span>{spec.specializationName}</span>
-                    </label>
+                    </button>
 
-                    <span
-                      style={{
-                        fontSize: '11px',
-                        fontWeight: '600',
-                        color: '#1e3a8a',
-                        backgroundColor: '#eff6ff',
-                        padding: '2px 9px',
-                        borderRadius: '999px',
-                        whiteSpace: 'nowrap',
-                      }}
-                    >
-                      {selectedCount}/{totalFields} Questions
-                    </span>
+                    {/* Mini progress + pill */}
+                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
+                      <div
+                        style={{
+                          width: '56px',
+                          height: '6px',
+                          borderRadius: '999px',
+                          backgroundColor: '#e2e8f0',
+                          overflow: 'hidden',
+                        }}
+                      >
+                        <div
+                          style={{
+                            width: `${pct}%`,
+                            height: '100%',
+                            backgroundColor: allSelected
+                              ? '#10b981'
+                              : selectedCount > 0
+                                ? '#3b82f6'
+                                : 'transparent',
+                            transition: 'width 0.2s ease',
+                          }}
+                        />
+                      </div>
+                      <span
+                        style={{
+                          fontSize: '11px',
+                          fontWeight: '700',
+                          color: allSelected
+                            ? '#059669'
+                            : selectedCount > 0
+                              ? '#1d4ed8'
+                              : '#64748b',
+                          backgroundColor: allSelected
+                            ? '#ecfdf5'
+                            : selectedCount > 0
+                              ? '#eff6ff'
+                              : '#f1f5f9',
+                          border: `1px solid ${
+                            allSelected
+                              ? '#a7f3d0'
+                              : selectedCount > 0
+                                ? '#bfdbfe'
+                                : '#e2e8f0'
+                          }`,
+                          padding: '2px 8px',
+                          borderRadius: '999px',
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        {selectedCount}/{totalFields} Questions
+                      </span>
+                    </div>
                   </div>
 
-                  <label
+                  {/* Per-Specialization Quick Toggle */}
+                  <button
+                    type="button"
+                    onClick={() => toggleAllFieldsInSpec(spec)}
+                    disabled={disabled}
+                    className={disabled ? 'sps-disabled' : ''}
                     style={{
-                      fontSize: '12px',
-                      color: '#64748b',
-                      display: 'flex',
+                      display: 'inline-flex',
                       alignItems: 'center',
-                      gap: '6px',
+                      gap: '5px',
+                      padding: '5px 11px',
+                      borderRadius: '7px',
+                      border: `1.5px solid ${allSelected ? '#86efac' : '#cbd5e1'}`,
+                      backgroundColor: allSelected ? '#f0fdf4' : '#ffffff',
+                      color: allSelected ? '#16a34a' : '#475569',
+                      fontSize: '11.5px',
+                      fontWeight: '700',
                       cursor: disabled ? 'not-allowed' : 'pointer',
-                      margin: 0,
-                      fontWeight: '600',
                     }}
                   >
-                    <input
-                      type="checkbox"
-                      checked={allSelected}
-                      onChange={() => toggleAllFieldsInSpec(spec)}
-                      disabled={disabled}
-                      style={{
-                        width: '15px',
-                        height: '15px',
-                        accentColor: '#1e3a8a',
-                        cursor: disabled ? 'not-allowed' : 'pointer',
-                      }}
-                    />
-                    Select All
-                  </label>
+                    {allSelected && <Check size={12} strokeWidth={3} />}
+                    <span>{allSelected ? 'All Selected' : 'Select All'}</span>
+                  </button>
                 </div>
 
-                {/* Expanded SOAP Groups & Fields */}
+                {/* Expanded SOAP Groups & Questions */}
                 {isExpanded && (
                   <div
                     style={{
-                      padding: '14px 18px',
+                      padding: '12px 14px 14px',
                       display: 'flex',
                       flexDirection: 'column',
                       gap: '10px',
+                      backgroundColor: '#ffffff',
                     }}
                   >
-                    {Object.entries(groupedFields).map(([group, groupFields]) => {
+                    {/* SOAP Section Filter Pills */}
+                    {availableGroups.length > 1 && (
+                      <div
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '6px',
+                          flexWrap: 'wrap',
+                          paddingBottom: '4px',
+                        }}
+                      >
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setActiveSoapFilter((p) => ({
+                              ...p,
+                              [spec.specializationId]: 'ALL',
+                            }))
+                          }
+                          style={{
+                            padding: '3px 10px',
+                            borderRadius: '999px',
+                            fontSize: '11px',
+                            fontWeight: '700',
+                            cursor: 'pointer',
+                            border: `1px solid ${selectedSoapTab === 'ALL' ? '#185fa5' : '#e2e8f0'}`,
+                            backgroundColor: selectedSoapTab === 'ALL' ? '#185fa5' : '#f8fafc',
+                            color: selectedSoapTab === 'ALL' ? '#ffffff' : '#475569',
+                          }}
+                        >
+                          All ({totalFields})
+                        </button>
+                        {availableGroups.map((g) => {
+                          const gStyle = SOAP_GROUP_STYLE[g] || SOAP_GROUP_STYLE.General
+                          const gCount = groupedFields[g].length
+                          const gChecked = groupedFields[g].filter((f) =>
+                            isKeyChecked(getFieldPermissionKey(spec, f)),
+                          ).length
+                          const active = selectedSoapTab === g
+                          return (
+                            <button
+                              key={g}
+                              type="button"
+                              onClick={() =>
+                                setActiveSoapFilter((p) => ({
+                                  ...p,
+                                  [spec.specializationId]: g,
+                                }))
+                              }
+                              style={{
+                                padding: '3px 10px',
+                                borderRadius: '999px',
+                                fontSize: '11px',
+                                fontWeight: '700',
+                                cursor: 'pointer',
+                                border: `1px solid ${active ? gStyle.color : gStyle.border}`,
+                                backgroundColor: active ? gStyle.color : gStyle.bg,
+                                color: active ? '#ffffff' : gStyle.color,
+                              }}
+                            >
+                              {SOAP_GROUP_LABELS[g] || g} ({gChecked}/{gCount})
+                            </button>
+                          )
+                        })}
+                      </div>
+                    )}
+
+                    {groupsToRender.map(([group, groupFields]) => {
+                      const gStyle = SOAP_GROUP_STYLE[group] || SOAP_GROUP_STYLE.General
                       const groupKey = `${spec.specializationId}::${group}`
                       const isGroupExpanded =
-                        expandedGroups[groupKey] !== undefined
+                        isSearching ||
+                        selectedSoapTab !== 'ALL' ||
+                        (expandedGroups[groupKey] !== undefined
                           ? expandedGroups[groupKey]
-                          : group === 'Assessment'
+                          : group === 'Assessment')
                       const groupSelectedCount = groupFields.filter((f) =>
                         isKeyChecked(getFieldPermissionKey(spec, f)),
                       ).length
@@ -544,19 +946,21 @@ const SpecializationPermissionsSection = ({
                         <div
                           key={group}
                           style={{
-                            border: '1px solid #e2e8f0',
-                            borderRadius: '8px',
-                            backgroundColor: '#f8fafc',
+                            border: `1px solid ${gStyle.border}`,
+                            borderRadius: '10px',
+                            backgroundColor: '#ffffff',
                             overflow: 'hidden',
                           }}
                         >
+                          {/* SOAP Group Header */}
                           <div
                             style={{
                               display: 'flex',
                               justifyContent: 'space-between',
                               alignItems: 'center',
-                              padding: '9px 12px',
-                              backgroundColor: '#f1f5f9',
+                              padding: '8px 12px',
+                              backgroundColor: gStyle.bg,
+                              borderBottom: isGroupExpanded ? `1px solid ${gStyle.border}` : 'none',
                             }}
                           >
                             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -575,85 +979,106 @@ const SpecializationPermissionsSection = ({
                                   cursor: 'pointer',
                                   display: 'flex',
                                   alignItems: 'center',
-                                  color: '#64748b',
+                                  color: gStyle.color,
                                 }}
                               >
                                 {isGroupExpanded ? (
-                                  <ChevronDown size={16} />
+                                  <ChevronDown size={15} />
                                 ) : (
-                                  <ChevronRight size={16} />
+                                  <ChevronRight size={15} />
                                 )}
                               </button>
 
-                              <label
+                              <span
                                 style={{
-                                  display: 'flex',
+                                  width: '22px',
+                                  height: '22px',
+                                  borderRadius: '6px',
+                                  backgroundColor: gStyle.color,
+                                  color: '#ffffff',
+                                  fontSize: '11px',
+                                  fontWeight: '800',
+                                  display: 'inline-flex',
                                   alignItems: 'center',
-                                  gap: '8px',
-                                  margin: 0,
-                                  cursor: disabled ? 'not-allowed' : 'pointer',
-                                  fontWeight: '700',
-                                  fontSize: '13px',
-                                  color: '#1e293b',
+                                  justifyContent: 'center',
                                 }}
                               >
-                                <input
-                                  type="checkbox"
-                                  checked={allGroupChecked}
-                                  onChange={() => toggleSoapGroup(spec, groupFields)}
-                                  disabled={disabled}
-                                  style={{
-                                    width: '15px',
-                                    height: '15px',
-                                    accentColor: '#1e3a8a',
-                                    cursor: disabled ? 'not-allowed' : 'pointer',
-                                  }}
-                                />
-                                <span>{SOAP_GROUP_LABELS[group] || group}</span>
-                              </label>
+                                {gStyle.badge}
+                              </span>
+
+                              <span
+                                style={{
+                                  fontWeight: '700',
+                                  fontSize: '13px',
+                                  color: '#0f172a',
+                                }}
+                              >
+                                {SOAP_GROUP_LABELS[group] || group}
+                              </span>
+
+                              <span
+                                style={{
+                                  fontSize: '11px',
+                                  fontWeight: '700',
+                                  color: gStyle.color,
+                                  backgroundColor: '#ffffff',
+                                  padding: '1px 8px',
+                                  borderRadius: '999px',
+                                  border: `1px solid ${gStyle.border}`,
+                                }}
+                              >
+                                {groupSelectedCount}/{groupFields.length}
+                              </span>
                             </div>
 
-                            <span
+                            <button
+                              type="button"
+                              onClick={() => toggleSoapGroup(spec, groupFields)}
+                              disabled={disabled}
+                              className={disabled ? 'sps-disabled' : ''}
                               style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '4px',
+                                padding: '3px 9px',
+                                borderRadius: '6px',
+                                border: `1px solid ${allGroupChecked ? gStyle.color : gStyle.border}`,
+                                backgroundColor: allGroupChecked ? gStyle.color : '#ffffff',
+                                color: allGroupChecked ? '#ffffff' : gStyle.color,
                                 fontSize: '11px',
-                                fontWeight: '600',
-                                color: '#64748b',
-                                backgroundColor: '#ffffff',
-                                padding: '2px 8px',
-                                borderRadius: '999px',
-                                border: '1px solid #e2e8f0',
+                                fontWeight: '700',
+                                cursor: disabled ? 'not-allowed' : 'pointer',
                               }}
                             >
-                              {groupSelectedCount}/{groupFields.length}
-                            </span>
+                              {allGroupChecked && <Check size={11} strokeWidth={3} />}
+                              <span>{allGroupChecked ? 'Full' : 'Select All'}</span>
+                            </button>
                           </div>
 
+                          {/* Questions Grid */}
                           {isGroupExpanded && (
                             <div
                               style={{
-                                padding: '12px',
+                                padding: '10px 12px',
                                 backgroundColor: '#ffffff',
                                 display: 'grid',
-                                gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))',
+                                gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))',
                                 gap: '8px',
                               }}
                             >
                               {groupFields.map((field) => {
                                 const isChecked = isKeyChecked(getFieldPermissionKey(spec, field))
                                 return (
-                                  <label
+                                  <div
                                     key={field.fieldId}
+                                    onClick={() => toggleField(spec, field)}
+                                    className={`sps-field-chip ${disabled ? 'sps-disabled' : ''}`}
                                     style={{
-                                      display: 'flex',
-                                      alignItems: 'flex-start',
-                                      justifyContent: 'space-between',
-                                      gap: '8px',
-                                      padding: '8px 10px',
-                                      borderRadius: '6px',
-                                      border: `1px solid ${isChecked ? '#cbd5e1' : '#f1f5f9'}`,
-                                      backgroundColor: isChecked ? '#f8fafc' : '#ffffff',
+                                      border: `1.5px solid ${
+                                        isChecked ? gStyle.activeBorder : '#e2e8f0'
+                                      }`,
+                                      backgroundColor: isChecked ? gStyle.bg : '#ffffff',
                                       cursor: disabled ? 'not-allowed' : 'pointer',
-                                      margin: 0,
                                       fontSize: '12.5px',
                                       fontWeight: isChecked ? '600' : '500',
                                       color: isChecked ? '#0f172a' : '#64748b',
@@ -669,24 +1094,27 @@ const SpecializationPermissionsSection = ({
                                         flex: 1,
                                       }}
                                     >
-                                      <input
-                                        type="checkbox"
-                                        checked={isChecked}
-                                        onChange={() => toggleField(spec, field)}
-                                        disabled={disabled}
+                                      <span
                                         style={{
                                           width: '15px',
                                           height: '15px',
-                                          marginTop: '2px',
-                                          accentColor: '#1e3a8a',
+                                          marginTop: '1px',
+                                          borderRadius: '4px',
+                                          border: `1.5px solid ${
+                                            isChecked ? gStyle.color : '#cbd5e1'
+                                          }`,
+                                          backgroundColor: isChecked ? gStyle.color : '#ffffff',
+                                          display: 'inline-flex',
+                                          alignItems: 'center',
+                                          justifyContent: 'center',
+                                          color: '#ffffff',
                                           flexShrink: 0,
-                                          cursor: disabled ? 'not-allowed' : 'pointer',
                                         }}
-                                      />
+                                      >
+                                        {isChecked && <Check size={11} strokeWidth={3} />}
+                                      </span>
                                       <span
-                                        style={{
-                                          wordBreak: 'break-word',
-                                        }}
+                                        style={{ wordBreak: 'break-word' }}
                                         title={field.label}
                                       >
                                         {field.label}
@@ -697,10 +1125,14 @@ const SpecializationPermissionsSection = ({
                                       <span
                                         style={{
                                           fontSize: '10px',
-                                          color: '#64748b',
-                                          backgroundColor: '#f1f5f9',
+                                          fontWeight: '700',
+                                          color: isChecked ? gStyle.color : '#64748b',
+                                          backgroundColor: isChecked ? '#ffffff' : '#f1f5f9',
+                                          border: `1px solid ${
+                                            isChecked ? gStyle.border : '#e2e8f0'
+                                          }`,
                                           padding: '1px 6px',
-                                          borderRadius: '4px',
+                                          borderRadius: '5px',
                                           textTransform: 'uppercase',
                                           flexShrink: 0,
                                         }}
@@ -708,7 +1140,7 @@ const SpecializationPermissionsSection = ({
                                         {field.type}
                                       </span>
                                     )}
-                                  </label>
+                                  </div>
                                 )
                               })}
                             </div>

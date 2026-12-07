@@ -7,6 +7,8 @@ import { Save, Edit2, X } from 'lucide-react'
 import SpecializationPermissionsSection, {
   buildSpecializationKeySet,
   fetchSpecializationCatalog,
+  getFieldPermissionKey,
+  getSpecPermissionKey,
   isLegacySpecializationKey,
 } from '../FeatureManagement/SpecializationPermissionsSection'
 
@@ -368,9 +370,10 @@ const ClinicPermissionsTab = ({ clinicData, selectedPlan, fetchClinicDetails }) 
         //    The clinicPermissions merge only runs once the plan being
         //    shown is the plan that's actually saved.
         let specKeys = specializationKeySet
+        let specCatalog = []
         try {
-          const catalog = await fetchSpecializationCatalog(false)
-          specKeys = buildSpecializationKeySet(catalog)
+          specCatalog = await fetchSpecializationCatalog(false)
+          specKeys = buildSpecializationKeySet(specCatalog)
           setSpecializationKeySet(specKeys)
         } catch (specErr) {
           console.warn(
@@ -379,7 +382,32 @@ const ClinicPermissionsTab = ({ clinicData, selectedPlan, fetchClinicDetails }) 
           )
         }
 
+        const hasClinicSpecsField = Array.isArray(clinicData?.specialization)
+        const allowedClinicSpecKeys = new Set()
+        if (hasClinicSpecsField) {
+          clinicData.specialization.forEach((sel) => {
+            const specId = sel?._id || sel?.specializationId || sel?.id
+            const specName = sel?.specializationName || sel?.heading || sel?.name
+            const matched = specCatalog.find(
+              (c) =>
+                (specId && c.specializationId === specId) ||
+                (specName &&
+                  c.specializationName?.toLowerCase() === String(specName).toLowerCase()),
+            )
+            if (matched) {
+              allowedClinicSpecKeys.add(getSpecPermissionKey(matched))
+              matched.fields.forEach((f) =>
+                allowedClinicSpecKeys.add(getFieldPermissionKey(matched, f)),
+              )
+            } else if (specId) {
+              allowedClinicSpecKeys.add(specId)
+            }
+          })
+        }
+
         const merged = {}
+
+        const hasAnySavedPermissions = Object.keys(clinicPermissions).length > 0
 
         if (plan && KNOWN_PLANS.includes(plan)) {
           if (isShowingSavedPlan) {
@@ -394,9 +422,12 @@ const ClinicPermissionsTab = ({ clinicData, selectedPlan, fetchClinicDetails }) 
                 merged[feature] = Array.isArray(clinicPermissions[feature])
                   ? [...clinicPermissions[feature]]
                   : []
-              } else if (specKeys.has(feature)) {
-                // Specialization or SOAP field enabled in the plan template:
-                // inherit the plan's actions if clinic hasn't overridden it yet.
+              } else if (
+                !hasAnySavedPermissions &&
+                specKeys.has(feature) &&
+                (!hasClinicSpecsField || allowedClinicSpecKeys.has(feature))
+              ) {
+                // Only inherit plan template specialization defaults when clinic has no saved permissions yet.
                 merged[feature] = [...planTemplate[feature]]
               } else {
                 merged[feature] = []
@@ -418,7 +449,10 @@ const ClinicPermissionsTab = ({ clinicData, selectedPlan, fetchClinicDetails }) 
                 !Array.isArray(planTemplate[feature])
               )
                 return
-              merged[feature] = specKeys.has(feature) ? [...planTemplate[feature]] : []
+              merged[feature] =
+                specKeys.has(feature) && (!hasClinicSpecsField || allowedClinicSpecKeys.has(feature))
+                  ? [...planTemplate[feature]]
+                  : []
             })
             console.log(
               `[ClinicPermissionsTab] Previewing unsaved plan "${plan}" (saved plan is "${trueSavedPlan}") — ` +
