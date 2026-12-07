@@ -69,6 +69,7 @@ const OPTIONAL_ADDITIONAL = [
   'website',
   'issuingAuthority',
   'subscription',
+  'branchLimit',
   'subscriptionDates',
   'subscriptionStartDate',
   'subscriptionEndDate',
@@ -446,6 +447,21 @@ const ClinicDetails = () => {
       ) {
         errs.location = 'Must start with http(s)://'
       }
+      if (
+        editableClinicData.subscription !== 'Enterprise' &&
+        hasDocValue(editableClinicData.branchLimit)
+      ) {
+        const limit = Number(editableClinicData.branchLimit)
+        if (
+          !Number.isInteger(limit) ||
+          (editableClinicData.subscription === 'Basic' ? limit < 2 : limit < 1)
+        ) {
+          errs.branchLimit =
+            editableClinicData.subscription === 'Basic'
+              ? 'Basic plan branch limit must be at least 2'
+              : 'Branch limit must be a positive integer'
+        }
+      }
     }
     setFormErrors(errs)
     return Object.keys(errs).length === 0
@@ -515,6 +531,11 @@ const ClinicDetails = () => {
         OPTIONAL_ADDITIONAL,
         clinicData || {},
       )
+      if (payload.subscription === 'Enterprise') {
+        payload.branchLimit = -1
+      } else if (hasDocValue(payload.branchLimit)) {
+        payload.branchLimit = parseInt(payload.branchLimit, 10)
+      }
 
       // Same idea as handleSaveBasic — remember which document/optional fields
       // were explicitly cleared this save so we can re-force them empty after
@@ -1015,8 +1036,32 @@ const ClinicDetails = () => {
                           value={editableClinicData.subscription || ''}
                           disabled={!isEditingAdditional}
                           onChange={(e) => {
-                            set('subscription', e.target.value)
+                            const sub = e.target.value
+                            setEditableClinicData((p) => {
+                              let nextBranchLimit = p.branchLimit
+                              if (sub === 'Basic') {
+                                nextBranchLimit = 2
+                              } else if (sub === 'Enterprise') {
+                                nextBranchLimit = -1
+                              } else if (sub === '') {
+                                nextBranchLimit = ''
+                              } else if (
+                                p.branchLimit === -1 ||
+                                p.branchLimit === '' ||
+                                p.branchLimit === undefined ||
+                                p.branchLimit === null ||
+                                p.subscription === 'Basic'
+                              ) {
+                                nextBranchLimit = ''
+                              }
+                              return {
+                                ...p,
+                                subscription: sub,
+                                branchLimit: nextBranchLimit,
+                              }
+                            })
                             clearErr('subscription')
+                            clearErr('branchLimit')
                           }}
                         >
                           <option value="">Select subscription</option>
@@ -1026,6 +1071,67 @@ const ClinicDetails = () => {
                             </option>
                           ))}
                         </select>
+                      </Field>
+                    </CCol>
+                  )}
+                  {(isEditingAdditional ||
+                    editableClinicData.subscription === 'Enterprise' ||
+                    hasDocValue(editableClinicData.branchLimit)) && (
+                    <CCol md={6}>
+                      <Field label="Branch Limit" error={formErrors.branchLimit}>
+                        <input
+                          className="cd-input"
+                          type="number"
+                          step="1"
+                          min={
+                            editableClinicData.subscription === 'Enterprise'
+                              ? -1
+                              : editableClinicData.subscription === 'Basic'
+                                ? 2
+                                : 1
+                          }
+                          style={inp(
+                            !!formErrors.branchLimit,
+                            !isEditingAdditional || editableClinicData.subscription === 'Enterprise',
+                          )}
+                          value={
+                            editableClinicData.subscription === 'Enterprise'
+                              ? -1
+                              : editableClinicData.branchLimit ?? ''
+                          }
+                          disabled={
+                            !isEditingAdditional || editableClinicData.subscription === 'Enterprise'
+                          }
+                          placeholder={
+                            editableClinicData.subscription === 'Enterprise' ? '-1' : 'e.g. 2'
+                          }
+                          onChange={(e) => {
+                            if (editableClinicData.subscription === 'Enterprise') return
+                            const raw = e.target.value
+                            if (raw === '') {
+                              set('branchLimit', '')
+                              clearErr('branchLimit')
+                              return
+                            }
+                            const cleaned = raw.replace(/[^0-9]/g, '')
+                            const parsed = cleaned === '' ? '' : parseInt(cleaned, 10)
+                            set('branchLimit', parsed)
+                            if (
+                              parsed !== '' &&
+                              editableClinicData.subscription === 'Basic' &&
+                              parsed < 2
+                            ) {
+                              setErr('branchLimit', 'Basic plan branch limit must be at least 2')
+                            } else {
+                              clearErr('branchLimit')
+                            }
+                          }}
+                        />
+                        {editableClinicData.subscription === 'Enterprise' && (
+                          <div style={{ fontSize: '11px', color: '#6b7280', marginTop: '4px' }}>
+                            Fixed at -1 (Unlimited branches) for Enterprise plan.
+                          </div>
+                        )}
                       </Field>
                     </CCol>
                   )}

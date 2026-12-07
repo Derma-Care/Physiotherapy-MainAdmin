@@ -164,7 +164,7 @@ const Field = ({ label, required, error, children }) => (
   </div>
 )
 
-const Input = ({ error, ...props }) => (
+const Input = ({ error, style, ...props }) => (
   <input
     {...props}
     style={{
@@ -174,10 +174,12 @@ const Input = ({ error, ...props }) => (
       border: `1px solid ${error ? t.danger : t.border}`,
       borderRadius: t.radiusSm,
       outline: 'none',
-      color: t.text,
-      backgroundColor: '#fff',
+      color: props.disabled ? t.textMuted : t.text,
+      backgroundColor: props.disabled ? '#f1f5f9' : '#fff',
+      cursor: props.disabled ? 'not-allowed' : undefined,
       boxSizing: 'border-box',
       transition: 'border-color .15s',
+      ...style,
     }}
     onFocus={(e) => {
       e.target.style.borderColor = t.primary
@@ -237,14 +239,14 @@ const FileField = ({
     const allowed = isLogo
       ? ['image/jpeg', 'image/jpg', 'image/png']
       : [
-          'application/pdf',
-          'application/msword',
-          'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-          'image/jpeg',
-          'image/jpg',
-          'image/png',
-          'application/zip',
-        ]
+        'application/pdf',
+        'application/msword',
+        'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        'image/jpeg',
+        'image/jpg',
+        'image/png',
+        'application/zip',
+      ]
     if (!allowed.includes(file.type)) {
       setErrors((p) => ({ ...p, [name]: 'Invalid file type' }))
       return
@@ -511,6 +513,26 @@ const validateTab = (
   }
   if (tabId === 2) {
     if (!formData.subscription?.trim()) errs.subscription = 'Subscription is required'
+    if (formData.subscription !== 'Enterprise') {
+      if (
+        formData.branchLimit === '' ||
+        formData.branchLimit === null ||
+        formData.branchLimit === undefined
+      ) {
+        errs.branchLimit = 'Branch limit is required'
+      } else {
+        const limit = Number(formData.branchLimit)
+        if (
+          !Number.isInteger(limit) ||
+          (formData.subscription === 'Basic' ? limit < 2 : limit < 1)
+        ) {
+          errs.branchLimit =
+            formData.subscription === 'Basic'
+              ? 'Basic plan branch limit must be at least 2'
+              : 'Branch limit must be a positive integer'
+        }
+      }
+    }
     if (!formData.consultationExpiration)
       errs.consultationExpiration = 'Consultation days are required'
     if (!formData.freeFollowUps && formData.freeFollowUps !== 0)
@@ -619,6 +641,7 @@ const AddClinic = ({ mode = 'add', initialData = {}, onSubmit }) => {
     others: [],
     consultationExpiration: '',
     subscription: '',
+    branchLimit: '',
     subscriptionDates: '',
     subscriptionStartDate: '',
     subscriptionEndDate: '',
@@ -703,28 +726,28 @@ const AddClinic = ({ mode = 'add', initialData = {}, onSubmit }) => {
 
       const nextSpecs = exists
         ? currentSpecs.filter(
-            (s) =>
-              s?._id !== spec.specializationId && s?.specializationId !== spec.specializationId,
-          )
+          (s) =>
+            s?._id !== spec.specializationId && s?.specializationId !== spec.specializationId,
+        )
         : [
-            ...currentSpecs,
-            {
-              _id: spec.specializationId,
-              specializationName: spec.specializationName,
-            },
-          ]
+          ...currentSpecs,
+          {
+            _id: spec.specializationId,
+            specializationName: spec.specializationName,
+          },
+        ]
 
       const nextPermissions = { ...(prev.permissions || {}) }
       if (!exists) {
         nextPermissions[spec.specializationId] = [...ALL_ACTIONS]
-        ;(spec.fields || []).forEach((field) => {
-          nextPermissions[field.fieldId] = [...ALL_ACTIONS]
-        })
+          ; (spec.fields || []).forEach((field) => {
+            nextPermissions[field.fieldId] = [...ALL_ACTIONS]
+          })
       } else {
         nextPermissions[spec.specializationId] = []
-        ;(spec.fields || []).forEach((field) => {
-          nextPermissions[field.fieldId] = []
-        })
+          ; (spec.fields || []).forEach((field) => {
+            nextPermissions[field.fieldId] = []
+          })
       }
 
       return {
@@ -860,7 +883,21 @@ const AddClinic = ({ mode = 'add', initialData = {}, onSubmit }) => {
   useEffect(() => {
     if (mode === 'edit' && initialData) {
       const { permissions: initialPermissions, ...initialRest } = initialData
-      setFormData((prev) => ({ ...prev, ...initialRest }))
+      const resolvedBranchLimit =
+        initialRest.subscription === 'Enterprise'
+          ? -1
+          : initialRest.branchLimit !== undefined &&
+            initialRest.branchLimit !== null &&
+            initialRest.branchLimit !== ''
+            ? parseInt(initialRest.branchLimit, 10)
+            : initialRest.subscription === 'Basic'
+              ? 2
+              : ''
+      setFormData((prev) => ({
+        ...prev,
+        ...initialRest,
+        branchLimit: resolvedBranchLimit,
+      }))
       setClinicTypeOption(initialData.clinicType || '')
       setSelectedOption(initialData.medicinesSoldOnSite || '')
       setSelectedPharmacistOption(initialData.hasPharmacist || '')
@@ -1203,6 +1240,14 @@ const AddClinic = ({ mode = 'add', initialData = {}, onSubmit }) => {
             : `${formData.consultationExpiration} days`
           : '',
         subscription: formData.subscription,
+        branchLimit:
+          formData.subscription === 'Enterprise'
+            ? -1
+            : formData.branchLimit !== '' &&
+              formData.branchLimit !== null &&
+              formData.branchLimit !== undefined
+              ? parseInt(formData.branchLimit, 10)
+              : null,
         subscriptionDates: formData.subscriptionDates,
         subscriptionStartDate: formData.subscriptionStartDate,
         subscriptionEndDate: formData.subscriptionEndDate,
@@ -1270,7 +1315,7 @@ const AddClinic = ({ mode = 'add', initialData = {}, onSubmit }) => {
 
         toast.success(
           response.data.message ||
-            (isEdit ? 'Clinic Updated Successfully' : 'Clinic Added Successfully'),
+          (isEdit ? 'Clinic Updated Successfully' : 'Clinic Added Successfully'),
           { position: 'top-right' },
         )
 
@@ -1648,10 +1693,38 @@ const AddClinic = ({ mode = 'add', initialData = {}, onSubmit }) => {
             name="subscription"
             value={formData.subscription}
             error={errors.subscription}
-            onChange={handleInputChange}
+            onChange={(e) => {
+              const sub = e.target.value
+              setFormData((prev) => {
+                let nextBranchLimit = prev.branchLimit
+                if (sub === 'Basic') {
+                  nextBranchLimit = 2
+                } else if (sub === 'Enterprise') {
+                  nextBranchLimit = -1
+                } else if (sub === '') {
+                  nextBranchLimit = ''
+                } else if (
+                  prev.branchLimit === -1 ||
+                  prev.branchLimit === '' ||
+                  prev.subscription === 'Basic'
+                ) {
+                  nextBranchLimit = ''
+                }
+                return {
+                  ...prev,
+                  subscription: sub,
+                  branchLimit: nextBranchLimit,
+                }
+              })
+              setErrors((prev) => ({
+                ...prev,
+                subscription: '',
+                branchLimit: '',
+              }))
+            }}
           >
             <option value="">Select Subscription</option>
-            <option value="Basic">Basic</option>
+            <option value="Basic [Clinic Essentials]">Basic</option>
             <option value="Pro">Pro</option>
             <option value="Elite">Elite</option>
             <option value="Enterprise">Enterprise</option>
@@ -1661,6 +1734,55 @@ const AddClinic = ({ mode = 'add', initialData = {}, onSubmit }) => {
               The Permissions tab will load {formData.subscription}'s default features.
             </div>
           )}
+        </Field>
+        <Field label="Branch Limit" required error={errors.branchLimit}>
+          <Input
+            type="number"
+            name="branchLimit"
+            step="1"
+            min={formData.subscription === 'Enterprise' ? -1 : formData.subscription === 'Basic' ? 2 : 1}
+            placeholder={formData.subscription === 'Enterprise' ? '-1' : 'e.g. 2'}
+            value={
+              formData.subscription === 'Enterprise'
+                ? -1
+                : formData.branchLimit ?? ''
+            }
+            error={errors.branchLimit}
+            disabled={formData.subscription === 'Enterprise'}
+            onChange={(e) => {
+              if (formData.subscription === 'Enterprise') return
+              const raw = e.target.value
+              if (raw === '') {
+                setFormData((p) => ({ ...p, branchLimit: '' }))
+                setErrors((p) => ({ ...p, branchLimit: 'Branch limit is required' }))
+                return
+              }
+              const cleaned = raw.replace(/[^0-9]/g, '')
+              const parsed = cleaned === '' ? '' : parseInt(cleaned, 10)
+              setFormData((p) => ({ ...p, branchLimit: parsed }))
+              if (
+                parsed !== '' &&
+                formData.subscription === 'Basic' &&
+                parsed < 2
+              ) {
+                setErrors((p) => ({
+                  ...p,
+                  branchLimit: 'Basic plan branch limit must be at least 2',
+                }))
+              } else {
+                setErrors((p) => ({ ...p, branchLimit: '' }))
+              }
+            }}
+          />
+          {formData.subscription === 'Enterprise' ? (
+            <div style={{ fontSize: '11px', color: t.textMuted, marginTop: '5px' }}>
+              Fixed at -1 (Unlimited branches) for Enterprise plan.
+            </div>
+          ) : formData.subscription === 'Basic' ? (
+            <div style={{ fontSize: '11px', color: t.textMuted, marginTop: '5px' }}>
+              Default is 2 for Basic plan — you can increase it as needed.
+            </div>
+          ) : null}
         </Field>
         <Field label="Subscription Mode" error={errors.subscriptionDates}>
           <StyledSelect
