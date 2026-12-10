@@ -28,6 +28,7 @@ import AddBranchForm from './AddBranchForm'
 import { fetchBranchById, updateBranchData } from './AddBranchAPI'
 import ClinicPermissionsTab from './ClinicPermissionsTab'
 import DocumentField from './DocumentField'
+import { fetchSpecializationCatalog } from '../FeatureManagement/SpecializationPermissionsSection'
 import {
   ArrowLeft,
   Building2,
@@ -51,7 +52,7 @@ import {
 const TABS = ['Basic Details', 'Additional Details', 'Branch Details', 'Permissions']
 
 const REQUIRED_BASIC = ['name', 'contactNumber', 'city']
-const OPTIONAL_BASIC = ['hospitalLogo', 'clinicOwner']
+const OPTIONAL_BASIC = ['hospitalLogo', 'clinicOwner', 'specialization']
 
 const REQUIRED_ADDITIONAL = [
   'emailAddress',
@@ -74,6 +75,7 @@ const OPTIONAL_ADDITIONAL = [
   'subscriptionStartDate',
   'subscriptionEndDate',
   'licenseNumber',
+  'needToGenerateSSlotsByDefault',
   'walkthrough',
   'location',
   'loyaltyPoints',
@@ -118,6 +120,8 @@ const buildPayload = (data, requiredKeys, optionalKeys, baseData = {}) => {
 
 const hasDocValue = (v) =>
   v !== undefined && v !== null && v !== '' && !(Array.isArray(v) && v.length === 0)
+
+const toBool = (v) => v === true || v === 'true' || v === 'Yes' || v === 'yes' || v === 1
 
 // Subscription date helpers — mirrors the calculation used in AddClinic.jsx so
 // the "Edit Clinic" flow computes the same start/end dates for a given period.
@@ -268,6 +272,7 @@ const ClinicDetails = () => {
   const [showDoctorModal, setShowDoctorModal] = useState(false)
   const [allDoctors, setAllDoctors] = useState([])
   const [modalVisible, setModalVisible] = useState(false)
+  const [specializationCatalog, setSpecializationCatalog] = useState([])
 
   useEffect(() => {
     const params = new URLSearchParams(location.search)
@@ -286,6 +291,9 @@ const ClinicDetails = () => {
       const data = res.data.data
       const local = localStorage.getItem(`clinic-${hospitalId}-consultation-expiration`)
       if (local) data.consultationExpiration = local
+      if (data.needToGenerateSSlotsByDefault !== undefined) {
+        data.needToGenerateSSlotsByDefault = toBool(data.needToGenerateSSlotsByDefault)
+      }
       setClinicData(data)
       setEditableClinicData(data)
     } catch (err) {
@@ -365,6 +373,59 @@ const ClinicDetails = () => {
     }
     fetchTimings()
   }, [])
+
+  useEffect(() => {
+    fetchSpecializationCatalog(false)
+      .then((data) => setSpecializationCatalog(Array.isArray(data) ? data : []))
+      .catch((err) => console.warn('Failed to load specialization catalog:', err))
+  }, [])
+
+  const isClinicSpecSelected = (selectedSpecs, spec) =>
+    (Array.isArray(selectedSpecs) ? selectedSpecs : []).some(
+      (s) =>
+        s?._id === spec.specializationId ||
+        s?.specializationId === spec.specializationId ||
+        s?.id === spec.specializationId ||
+        (typeof s === 'string' &&
+          (s === spec.specializationId ||
+            s.toLowerCase() === spec.specializationName?.toLowerCase())) ||
+        (s?.specializationName &&
+          spec.specializationName &&
+          s.specializationName.toLowerCase() === spec.specializationName.toLowerCase()),
+    )
+
+  const toggleClinicSpecialization = (spec) => {
+    if (!isEditing) return
+    setEditableClinicData((prev) => {
+      const currentSpecs = Array.isArray(prev.specialization) ? prev.specialization : []
+      const exists = isClinicSpecSelected(currentSpecs, spec)
+      const nextSpecs = exists
+        ? currentSpecs.filter(
+          (s) =>
+            s?._id !== spec.specializationId &&
+            s?.specializationId !== spec.specializationId &&
+            s?.id !== spec.specializationId &&
+            !(
+              typeof s === 'string' &&
+              (s === spec.specializationId ||
+                s.toLowerCase() === spec.specializationName?.toLowerCase())
+            ) &&
+            !(
+              s?.specializationName &&
+              spec.specializationName &&
+              s.specializationName.toLowerCase() === spec.specializationName.toLowerCase()
+            ),
+        )
+        : [
+          ...currentSpecs,
+          {
+            _id: spec.specializationId,
+            specializationName: spec.specializationName,
+          },
+        ]
+      return { ...prev, specialization: nextSpecs }
+    })
+  }
 
   const set = (key, val) => setEditableClinicData((p) => ({ ...p, [key]: val }))
   const clearErr = (key) =>
@@ -477,6 +538,39 @@ const ClinicDetails = () => {
         clinicData || {},
       )
 
+      // Sync added/removed specializations into clinic permissions so Permissions tab stays updated
+      const prevSpecs = Array.isArray(clinicData?.specialization) ? clinicData.specialization : []
+      const nextSpecs = Array.isArray(payload.specialization) ? payload.specialization : []
+      const addedSpecs = specializationCatalog.filter(
+        (spec) => isClinicSpecSelected(nextSpecs, spec) && !isClinicSpecSelected(prevSpecs, spec),
+      )
+      const removedSpecs = specializationCatalog.filter(
+        (spec) => !isClinicSpecSelected(nextSpecs, spec) && isClinicSpecSelected(prevSpecs, spec),
+      )
+      const specsChanged = addedSpecs.length > 0 || removedSpecs.length > 0
+
+      if (specsChanged) {
+        const ALL_ACTIONS = ['create', 'read', 'update', 'delete']
+        const nextPermissions = {
+          ...(clinicData?.permissions && typeof clinicData.permissions === 'object'
+            ? clinicData.permissions
+            : {}),
+        }
+        addedSpecs.forEach((spec) => {
+          nextPermissions[spec.specializationId] = [...ALL_ACTIONS]
+            ; (spec.fields || []).forEach((f) => {
+              nextPermissions[f.fieldId] = [...ALL_ACTIONS]
+            })
+        })
+        removedSpecs.forEach((spec) => {
+          delete nextPermissions[spec.specializationId]
+            ; (spec.fields || []).forEach((f) => {
+              delete nextPermissions[f.fieldId]
+            })
+        })
+        payload.permissions = nextPermissions
+      }
+
       // Track fields the user explicitly cleared this save (e.g. removed the
       // hospital logo), so we can force them to stay cleared in the UI even if
       // the backend response still comes back with the old value.
@@ -491,10 +585,36 @@ const ClinicDetails = () => {
       })
 
       await axios.put(`${BASE_URL}/${UpdateClinic}/${hospitalId}`, payload)
+
+      if (specsChanged && payload.permissions) {
+        try {
+          const clinicIdToUse = clinicData?.clinicId || hospitalId
+          let branchIdToUse = clinicData?.branchId
+          if (!branchIdToUse) {
+            const branchRes = await fetchBranchById(hospitalId)
+            const branchList = Array.isArray(branchRes?.data) ? branchRes.data : []
+            const matchedBranch =
+              branchList.find(
+                (b) => clinicData?.branch && b.branchName?.trim() === clinicData.branch.trim(),
+              ) || branchList[0]
+            branchIdToUse = matchedBranch?.branchId
+          }
+          if (clinicIdToUse && branchIdToUse) {
+            await axios.put(
+              `${BASE_URL}/admin/updatePermissions/${clinicIdToUse}/${branchIdToUse}`,
+              { permissions: payload.permissions },
+            )
+          }
+        } catch (permErr) {
+          console.error('Failed to sync specialization permissions:', permErr)
+        }
+      }
+
       setClinicData(payload)
       setEditableClinicData(payload)
       await syncBranchRecord(clinicData, payload)
       await fetchClinicDetails()
+      toast.success('Basic details updated successfully!')
 
       // Re-apply cleared fields on top of whatever fetchClinicDetails() just
       // loaded, in case the backend silently kept the old value instead of
@@ -536,6 +656,7 @@ const ClinicDetails = () => {
       } else if (hasDocValue(payload.branchLimit)) {
         payload.branchLimit = parseInt(payload.branchLimit, 10)
       }
+      payload.needToGenerateSSlotsByDefault = toBool(editableClinicData.needToGenerateSSlotsByDefault)
 
       // Same idea as handleSaveBasic — remember which document/optional fields
       // were explicitly cleared this save so we can re-force them empty after
@@ -830,6 +951,75 @@ const ClinicDetails = () => {
                       )}
                     </div>
                   </CCol>
+                  <CCol md={12}>
+                    <div style={{ marginTop: '6px' }}>
+                      <label style={lbl}>Specializations</label>
+                      <div style={{ fontSize: '12px', color: '#6b7280', marginBottom: '10px' }}>
+                        {isEditing
+                          ? 'Select or update specializations for this clinic (automatically syncs permissions).'
+                          : 'Specializations currently assigned to this clinic.'}
+                      </div>
+                      {specializationCatalog.length === 0 ? (
+                        <div style={{ fontSize: '12px', color: '#9ca3af' }}>
+                          No specializations available.
+                        </div>
+                      ) : (
+                        <div
+                          style={{
+                            display: 'grid',
+                            gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))',
+                            gap: '10px',
+                          }}
+                        >
+                          {specializationCatalog.map((spec) => {
+                            const selected = isClinicSpecSelected(
+                              editableClinicData.specialization,
+                              spec,
+                            )
+                            return (
+                              <label
+                                key={spec.specializationId}
+                                style={{
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  gap: '10px',
+                                  padding: '10px 12px',
+                                  borderRadius: '8px',
+                                  border: `1.5px solid ${selected ? '#1a3a6b' : '#e5e7eb'}`,
+                                  backgroundColor: selected
+                                    ? '#eff6ff'
+                                    : isEditing
+                                      ? '#ffffff'
+                                      : '#f9fafb',
+                                  cursor: isEditing ? 'pointer' : 'not-allowed',
+                                  fontSize: '13px',
+                                  fontWeight: selected ? '600' : '500',
+                                  color: selected ? '#1a3a6b' : '#4b5563',
+                                  opacity: !isEditing && !selected ? 0.7 : 1,
+                                  margin: 0,
+                                }}
+                              >
+                                <input
+                                  type="checkbox"
+                                  checked={selected}
+                                  disabled={!isEditing}
+                                  onChange={() => toggleClinicSpecialization(spec)}
+                                  style={{
+                                    accentColor: '#1a3a6b',
+                                    width: '16px',
+                                    height: '16px',
+                                    flexShrink: 0,
+                                    cursor: isEditing ? 'pointer' : 'not-allowed',
+                                  }}
+                                />
+                                <span>{spec.specializationName}</span>
+                              </label>
+                            )
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  </CCol>
                 </CRow>
 
                 <Divider />
@@ -1027,6 +1217,25 @@ const ClinicDetails = () => {
                       />
                     </Field>
                   </CCol>
+                  {(isEditingAdditional ||
+                    hasDocValue(editableClinicData.needToGenerateSSlotsByDefault)) && (
+                    <CCol md={6}>
+                      <Field label="Default Slots [Auto Generate]">
+                        <select
+                          className="cd-input"
+                          style={inp(false, !isEditingAdditional)}
+                          value={String(toBool(editableClinicData.needToGenerateSSlotsByDefault))}
+                          disabled={!isEditingAdditional}
+                          onChange={(e) =>
+                            set('needToGenerateSSlotsByDefault', e.target.value === 'true')
+                          }
+                        >
+                          <option value="true">Yes</option>
+                          <option value="false">No</option>
+                        </select>
+                      </Field>
+                    </CCol>
+                  )}
                   {(isEditingAdditional || hasDocValue(editableClinicData.subscription)) && (
                     <CCol md={6}>
                       <Field label="Subscription" error={formErrors.subscription}>
@@ -1077,64 +1286,64 @@ const ClinicDetails = () => {
                   {(isEditingAdditional ||
                     editableClinicData.subscription === 'Enterprise' ||
                     hasDocValue(editableClinicData.branchLimit)) && (
-                    <CCol md={6}>
-                      <Field label="Branch Limit" error={formErrors.branchLimit}>
-                        <input
-                          className="cd-input"
-                          type="number"
-                          step="1"
-                          min={
-                            editableClinicData.subscription === 'Enterprise'
-                              ? -1
-                              : editableClinicData.subscription === 'Basic'
-                                ? 2
-                                : 1
-                          }
-                          style={inp(
-                            !!formErrors.branchLimit,
-                            !isEditingAdditional || editableClinicData.subscription === 'Enterprise',
+                      <CCol md={6}>
+                        <Field label="Branch Limit" error={formErrors.branchLimit}>
+                          <input
+                            className="cd-input"
+                            type="number"
+                            step="1"
+                            min={
+                              editableClinicData.subscription === 'Enterprise'
+                                ? -1
+                                : editableClinicData.subscription === 'Basic'
+                                  ? 2
+                                  : 1
+                            }
+                            style={inp(
+                              !!formErrors.branchLimit,
+                              !isEditingAdditional || editableClinicData.subscription === 'Enterprise',
+                            )}
+                            value={
+                              editableClinicData.subscription === 'Enterprise'
+                                ? -1
+                                : editableClinicData.branchLimit ?? ''
+                            }
+                            disabled={
+                              !isEditingAdditional || editableClinicData.subscription === 'Enterprise'
+                            }
+                            placeholder={
+                              editableClinicData.subscription === 'Enterprise' ? '-1' : 'e.g. 2'
+                            }
+                            onChange={(e) => {
+                              if (editableClinicData.subscription === 'Enterprise') return
+                              const raw = e.target.value
+                              if (raw === '') {
+                                set('branchLimit', '')
+                                clearErr('branchLimit')
+                                return
+                              }
+                              const cleaned = raw.replace(/[^0-9]/g, '')
+                              const parsed = cleaned === '' ? '' : parseInt(cleaned, 10)
+                              set('branchLimit', parsed)
+                              if (
+                                parsed !== '' &&
+                                editableClinicData.subscription === 'Basic' &&
+                                parsed < 2
+                              ) {
+                                setErr('branchLimit', 'Basic plan branch limit must be at least 2')
+                              } else {
+                                clearErr('branchLimit')
+                              }
+                            }}
+                          />
+                          {editableClinicData.subscription === 'Enterprise' && (
+                            <div style={{ fontSize: '11px', color: '#6b7280', marginTop: '4px' }}>
+                              Fixed at -1 (Unlimited branches) for Enterprise plan.
+                            </div>
                           )}
-                          value={
-                            editableClinicData.subscription === 'Enterprise'
-                              ? -1
-                              : editableClinicData.branchLimit ?? ''
-                          }
-                          disabled={
-                            !isEditingAdditional || editableClinicData.subscription === 'Enterprise'
-                          }
-                          placeholder={
-                            editableClinicData.subscription === 'Enterprise' ? '-1' : 'e.g. 2'
-                          }
-                          onChange={(e) => {
-                            if (editableClinicData.subscription === 'Enterprise') return
-                            const raw = e.target.value
-                            if (raw === '') {
-                              set('branchLimit', '')
-                              clearErr('branchLimit')
-                              return
-                            }
-                            const cleaned = raw.replace(/[^0-9]/g, '')
-                            const parsed = cleaned === '' ? '' : parseInt(cleaned, 10)
-                            set('branchLimit', parsed)
-                            if (
-                              parsed !== '' &&
-                              editableClinicData.subscription === 'Basic' &&
-                              parsed < 2
-                            ) {
-                              setErr('branchLimit', 'Basic plan branch limit must be at least 2')
-                            } else {
-                              clearErr('branchLimit')
-                            }
-                          }}
-                        />
-                        {editableClinicData.subscription === 'Enterprise' && (
-                          <div style={{ fontSize: '11px', color: '#6b7280', marginTop: '4px' }}>
-                            Fixed at -1 (Unlimited branches) for Enterprise plan.
-                          </div>
-                        )}
-                      </Field>
-                    </CCol>
-                  )}
+                        </Field>
+                      </CCol>
+                    )}
                   {(isEditingAdditional || hasDocValue(editableClinicData.subscriptionDates)) && (
                     <CCol md={6}>
                       <Field label="Subscription Period" error={formErrors.subscriptionDates}>

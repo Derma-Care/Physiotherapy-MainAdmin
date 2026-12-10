@@ -400,6 +400,8 @@ const TABS = [
 // Selecting this opens that server's application in a new tab.
 // const ONBOARD_SERVER = 'https://api.ccmsforkinetix.site'
 
+const toBool = (v) => v === true || v === 'true' || v === 'Yes' || v === 'yes' || v === 1
+
 /* ─── Per-tab validation ─── */
 const websiteRegex = /^(https?:\/\/)?(www\.)?([a-zA-Z0-9-]+\.)+[a-zA-Z]{2,}(\/.*)?$/
 const normalizeWebsite = (url) => (!/^https?:\/\//i.test(url) ? 'https://' + url : url)
@@ -621,6 +623,7 @@ const AddClinic = ({ mode = 'add', initialData = {}, onSubmit }) => {
     licenseNumber: '',
     issuingAuthority: '',
     recommended: false,
+    needToGenerateSSlotsByDefault: false,
     hospitalDocuments: null,
     hospitalContract: null,
     freeFollowUps: '',
@@ -977,6 +980,7 @@ const AddClinic = ({ mode = 'add', initialData = {}, onSubmit }) => {
         ...prev,
         ...initialRest,
         branchLimit: resolvedBranchLimit,
+        needToGenerateSSlotsByDefault: toBool(initialRest.needToGenerateSSlotsByDefault),
       }))
       setClinicTypeOption(initialData.clinicType || '')
       setSelectedOption(initialData.medicinesSoldOnSite || '')
@@ -1314,6 +1318,7 @@ const AddClinic = ({ mode = 'add', initialData = {}, onSubmit }) => {
         twitterHandle: formData.twitterHandle,
         facebookHandle: formData.facebookHandle,
         recommended: !!formData.recommended,
+        needToGenerateSSlotsByDefault: toBool(formData.needToGenerateSSlotsByDefault),
         consultationExpiration: formData.consultationExpiration
           ? String(formData.consultationExpiration).includes('day')
             ? formData.consultationExpiration
@@ -1944,6 +1949,21 @@ const AddClinic = ({ mode = 'add', initialData = {}, onSubmit }) => {
             placeholder="e.g. 2"
             onChange={handleInputChange}
           />
+        </Field>
+        <Field label="Default Slots [Auto Generate]">
+          <StyledSelect
+            name="needToGenerateSSlotsByDefault"
+            value={String(toBool(formData.needToGenerateSSlotsByDefault))}
+            onChange={(e) =>
+              setFormData((p) => ({
+                ...p,
+                needToGenerateSSlotsByDefault: e.target.value === 'true',
+              }))
+            }
+          >
+            <option value="true">Yes</option>
+            <option value="false">No</option>
+          </StyledSelect>
         </Field>
       </FieldGrid>
     </>
