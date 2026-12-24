@@ -3,7 +3,7 @@ import axios from 'axios'
 import { BASE_URL, MainAdmin_URL } from '../../baseUrl'
 import { fetchBranchById } from './AddBranchAPI'
 import { toast } from 'react-toastify'
-import { Save, Edit2, X } from 'lucide-react'
+import { Save, Edit2, X, ShieldCheck, AlertTriangle } from 'lucide-react'
 import SpecializationPermissionsSection, {
   buildSpecializationKeySet,
   fetchSpecializationCatalog,
@@ -25,6 +25,18 @@ const t = {
 }
 
 const AVAILABLE_ACTIONS = ['create', 'read', 'update', 'delete']
+const ACTION_STYLES = {
+  create: { label: 'Create', color: '#059669', bg: '#ecfdf5', border: '#a7f3d0' },
+  read: { label: 'Read', color: '#2563eb', bg: '#eff6ff', border: '#bfdbfe' },
+  update: { label: 'Update', color: '#d97706', bg: '#fffbeb', border: '#fde68a' },
+  delete: { label: 'Delete', color: '#dc2626', bg: '#fef2f2', border: '#fecaca' },
+}
+const PLAN_PILL_STYLES = {
+  Basic: { bg: '#f0f9ff', color: '#0369a1', border: '#bae6fd' },
+  Pro: { bg: '#eef2ff', color: '#4338ca', border: '#c7d2fe' },
+  Elite: { bg: '#fffbeb', color: '#b45309', border: '#fde68a' },
+  Enterprise: { bg: '#ecfdf5', color: '#047857', border: '#a7f3d0' },
+}
 const KNOWN_PLANS = ['Basic', 'Pro', 'Elite', 'Enterprise']
 // Same plan -> planId mapping FeatureManagement.jsx uses for its
 // updatePermissionsByIdAndPlaneId calls, so a feature added here lands under
@@ -54,6 +66,7 @@ const ClinicPermissionsTab = ({ clinicData, selectedPlan, fetchClinicDetails }) 
   const [newFeatureInput, setNewFeatureInput] = useState('')
   const [saving, setSaving] = useState(false)
   const [specializationKeySet, setSpecializationKeySet] = useState(new Set())
+  const [permView, setPermView] = useState('all') // 'all' | 'modules' | 'specializations'
 
   // The plan this clinic is actually subscribed to — drives which slice of the
   // master permissions template we pull from getAllPermisssions.
@@ -705,92 +718,185 @@ const ClinicPermissionsTab = ({ clinicData, selectedPlan, fetchClinicDetails }) 
   }
 
   const hasPermissions = featureList.length > 0
+  const enabledFeatureCount = featureList.filter((f) => (permissions[f] || []).length > 0).length
+  const planBadge = PLAN_PILL_STYLES[activePlan] || {
+    bg: '#f1f5f9',
+    color: '#475569',
+    border: '#cbd5e1',
+  }
 
   return (
     <div>
       <div
         style={{
+          background: '#ffffff',
+          border: '1px solid #e2e8f0',
+          borderRadius: '10px',
+          padding: '10px 14px',
+          marginBottom: '12px',
           display: 'flex',
           justifyContent: 'space-between',
           alignItems: 'center',
-          marginBottom: '14px',
-          marginTop: '6px',
+          flexWrap: 'wrap',
+          gap: '10px',
+          boxShadow: '0 1px 2px rgba(15, 23, 42, 0.03)',
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          <span
+          <div
             style={{
-              width: '3px',
-              height: '18px',
-              background: '#1a3a6b',
-              borderRadius: '2px',
+              width: '32px',
+              height: '32px',
+              borderRadius: '8px',
+              background: '#eff6ff',
+              border: '1px solid #bfdbfe',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
               flexShrink: 0,
             }}
-          />
+          >
+            <ShieldCheck size={16} color="#1d4ed8" />
+          </div>
           <div>
-            <span style={{ fontSize: '13px', fontWeight: '700', color: '#0c447c' }}>
-              Permissions
-            </span>
-            {activePlan && (
-              <div style={{ fontSize: '11px', color: t.textMuted, marginTop: '2px' }}>
-                For <strong>{activePlan}</strong> Plan
-              </div>
-            )}
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+              <span style={{ fontSize: '13.5px', fontWeight: '700', color: '#0f172a' }}>
+                Module Permissions
+              </span>
+              {activePlan && (
+                <span
+                  style={{
+                    fontSize: '10.5px',
+                    fontWeight: '700',
+                    padding: '1px 8px',
+                    borderRadius: '999px',
+                    background: planBadge.bg,
+                    color: planBadge.color,
+                    border: `1px solid ${planBadge.border}`,
+                  }}
+                >
+                  {activePlan}
+                </span>
+              )}
+              {hasPermissions && (
+                <span
+                  style={{
+                    fontSize: '10.5px',
+                    fontWeight: '600',
+                    padding: '1px 8px',
+                    borderRadius: '999px',
+                    background: '#f8fafc',
+                    color: '#475569',
+                    border: '1px solid #e2e8f0',
+                  }}
+                >
+                  {enabledFeatureCount}/{featureList.length}
+                </span>
+              )}
+            </div>
             {!activePlan && (
-              <div style={{ fontSize: '11px', color: t.textMuted, marginTop: '2px' }}>
-                No subscription plan set on this clinic — showing saved permissions only
+              <div style={{ fontSize: '11.5px', color: t.textMuted, marginTop: '1px' }}>
+                No plan assigned — showing saved permissions
               </div>
             )}
             {isPreviewingUnsavedPlan && (
               <div
-                style={{ fontSize: '11px', color: '#b45309', marginTop: '2px', fontWeight: '600' }}
+                style={{
+                  fontSize: '11px',
+                  color: '#b45309',
+                  marginTop: '3px',
+                  fontWeight: '600',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '4px',
+                  background: '#fffbeb',
+                  border: '1px solid #fde68a',
+                  padding: '1px 8px',
+                  borderRadius: '6px',
+                }}
               >
-                Previewing unsaved plan change — save it in Additional Details to apply
+                <AlertTriangle size={11} />
+                Save plan in Additional Details to apply
               </div>
             )}
           </div>
         </div>
-        <div style={{ display: 'flex', gap: '10px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+          <div
+            style={{
+              display: 'inline-flex',
+              backgroundColor: '#f1f5f9',
+              padding: '2px',
+              borderRadius: '7px',
+              border: '1px solid #e2e8f0',
+              gap: '2px',
+            }}
+          >
+            {[
+              { id: 'all', label: 'All' },
+              { id: 'modules', label: 'Modules' },
+              { id: 'specializations', label: 'Specializations' },
+            ].map((v) => (
+              <button
+                key={v.id}
+                type="button"
+                onClick={() => setPermView(v.id)}
+                style={{
+                  border: 'none',
+                  borderRadius: '5px',
+                  padding: '3px 9px',
+                  fontSize: '11.5px',
+                  fontWeight: '600',
+                  cursor: 'pointer',
+                  background: permView === v.id ? '#fff' : 'transparent',
+                  color: permView === v.id ? '#1e3a8a' : '#64748b',
+                  boxShadow: permView === v.id ? '0 1px 2px rgba(15,23,42,0.08)' : 'none',
+                }}
+              >
+                {v.label}
+              </button>
+            ))}
+          </div>
           {isEditing ? (
             <>
               <button
                 style={{
                   display: 'inline-flex',
                   alignItems: 'center',
-                  gap: '6px',
-                  padding: '8px 18px',
-                  borderRadius: '8px',
-                  background: '#1a3a6b',
+                  gap: '5px',
+                  padding: '6px 12px',
+                  borderRadius: '7px',
+                  background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
                   color: '#fff',
                   border: 'none',
-                  fontWeight: '600',
-                  fontSize: '13px',
+                  fontWeight: '700',
+                  fontSize: '12px',
                   cursor: saving ? 'not-allowed' : 'pointer',
                   opacity: saving ? 0.7 : 1,
                 }}
                 onClick={handleSave}
                 disabled={saving}
               >
-                <Save size={14} /> {saving ? 'Saving...' : 'Save'}
+                <Save size={12} /> {saving ? 'Saving...' : 'Save'}
               </button>
               <button
                 style={{
                   display: 'inline-flex',
                   alignItems: 'center',
-                  gap: '6px',
-                  padding: '8px 16px',
-                  borderRadius: '8px',
+                  gap: '5px',
+                  padding: '6px 11px',
+                  borderRadius: '7px',
                   background: '#fff',
-                  color: '#374151',
-                  border: '1.5px solid #e5e7eb',
+                  color: '#334155',
+                  border: '1.5px solid #e2e8f0',
                   fontWeight: '600',
-                  fontSize: '13px',
+                  fontSize: '12px',
                   cursor: 'pointer',
                 }}
                 onClick={handleCancel}
                 disabled={saving}
               >
-                <X size={14} /> Cancel
+                <X size={12} /> Cancel
               </button>
             </>
           ) : (
@@ -798,190 +904,211 @@ const ClinicPermissionsTab = ({ clinicData, selectedPlan, fetchClinicDetails }) 
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
-                gap: '6px',
-                padding: '8px 18px',
-                borderRadius: '8px',
-                background: '#1a3a6b',
+                gap: '5px',
+                padding: '6px 12px',
+                borderRadius: '7px',
+                background: 'linear-gradient(135deg, #1d4ed8 0%, #1e3a8a 100%)',
                 color: '#fff',
                 border: 'none',
                 fontWeight: '600',
-                fontSize: '13px',
+                fontSize: '12px',
                 cursor: 'pointer',
               }}
               onClick={() => setIsEditing(true)}
             >
-              <Edit2 size={14} /> Edit
+              <Edit2 size={12} /> Edit
             </button>
           )}
         </div>
       </div>
 
       <div>
-        {!hasPermissions ? (
-          <div
-            style={{
-              padding: '30px',
-              textAlign: 'center',
-              backgroundColor: t.surface,
-              borderRadius: t.radiusSm,
-              border: `1px dashed ${t.border}`,
-              marginTop: '16px',
-            }}
-          >
-            <div style={{ fontSize: '14px', fontWeight: '600', color: t.textMuted }}>
-              No permissions added yet
+        {(permView === 'all' || permView === 'modules') &&
+          (!hasPermissions ? (
+            <div
+              style={{
+                padding: '14px',
+                textAlign: 'center',
+                backgroundColor: '#ffffff',
+                borderRadius: '9px',
+                border: '1.5px dashed #cbd5e1',
+                marginBottom: '10px',
+                fontSize: '12.5px',
+                fontWeight: '600',
+                color: t.textMuted,
+              }}
+            >
+              No module permissions configured
             </div>
-            {isEditing && (
-              <div style={{ fontSize: '12px', color: t.textLight, marginTop: '4px' }}>
-                Type a feature name above to add it to this clinic's permissions.
-              </div>
-            )}
-          </div>
-        ) : (
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))',
-              gap: '14px',
-              marginTop: '16px',
-            }}
-          >
-            {featureList.map((feature) => {
-              const assignedActions = permissions[feature] || []
-              const actionsToRender = AVAILABLE_ACTIONS
+          ) : (
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fill, minmax(195px, 1fr))',
+                gap: '8px',
+                marginBottom: '10px',
+              }}
+            >
+              {featureList.map((feature) => {
+                const assignedActions = permissions[feature] || []
+                const actionsToRender = AVAILABLE_ACTIONS
 
-              const isFeatureChecked = assignedActions.length > 0
-              const allSelected =
-                isFeatureChecked && assignedActions.length === actionsToRender.length
-              return (
-                <div
-                  key={feature}
-                  style={{
-                    padding: '12px',
-                    border: `1px solid ${t.border}`,
-                    borderRadius: t.radiusSm,
-                    backgroundColor: '#fff',
-                  }}
-                >
+                const isFeatureChecked = assignedActions.length > 0
+                const allSelected =
+                  isFeatureChecked && assignedActions.length === actionsToRender.length
+                return (
                   <div
+                    key={feature}
                     style={{
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      marginBottom: '8px',
+                      padding: '8px 10px',
+                      border: `1.5px solid ${isFeatureChecked ? '#bfdbfe' : '#e2e8f0'}`,
+                      borderRadius: '9px',
+                      backgroundColor: '#ffffff',
                     }}
                   >
-                    <label
+                    <div
                       style={{
-                        fontSize: '14px',
-                        fontWeight: '700',
-                        color: t.text,
                         display: 'flex',
+                        justifyContent: 'space-between',
                         alignItems: 'center',
-                        gap: '8px',
-                        cursor: isEditing ? 'pointer' : 'default',
-                        margin: 0,
+                        marginBottom: isFeatureChecked ? '6px' : '0',
                       }}
                     >
-                      <input
-                        type="checkbox"
-                        checked={isFeatureChecked}
-                        onChange={() => handleFeatureToggle(feature)}
-                        disabled={!isEditing}
-                        style={{ accentColor: t.primary, width: '16px', height: '16px' }}
-                      />
-                      {feature}
-                    </label>
-                    {isEditing && (
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                        {isFeatureChecked && (
-                          <label
+                      <label
+                        style={{
+                          fontSize: '12.5px',
+                          fontWeight: '700',
+                          color: isFeatureChecked ? '#0f172a' : '#64748b',
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '6px',
+                          cursor: isEditing ? 'pointer' : 'default',
+                          margin: 0,
+                        }}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={isFeatureChecked}
+                          onChange={() => handleFeatureToggle(feature)}
+                          disabled={!isEditing}
+                          style={{ accentColor: '#2563eb', width: '14px', height: '14px' }}
+                        />
+                        {feature}
+                      </label>
+                      {isEditing && (
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                          {isFeatureChecked && (
+                            <label
+                              style={{
+                                fontSize: '11px',
+                                fontWeight: '600',
+                                color: '#475569',
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '3px',
+                                cursor: 'pointer',
+                                margin: 0,
+                              }}
+                            >
+                              <input
+                                type="checkbox"
+                                checked={allSelected}
+                                onChange={() => toggleAllActions(feature)}
+                                style={{ accentColor: '#2563eb', width: '12px', height: '12px' }}
+                              />
+                              All
+                            </label>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteFeature(feature)}
                             style={{
-                              fontSize: '12px',
-                              color: t.textMuted,
-                              display: 'flex',
-                              alignItems: 'center',
-                              gap: '4px',
+                              background: '#fef2f2',
+                              border: '1px solid #fecaca',
+                              borderRadius: '5px',
+                              color: '#ef4444',
                               cursor: 'pointer',
-                              margin: 0,
+                              width: '19px',
+                              height: '19px',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              fontSize: '13px',
+                              fontWeight: 'bold',
+                              lineHeight: 1,
                             }}
+                            title="Remove Feature"
                           >
-                            <input
-                              type="checkbox"
-                              checked={allSelected}
-                              onChange={() => toggleAllActions(feature)}
-                              style={{ accentColor: t.primary }}
-                            />
-                            Select All
-                          </label>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteFeature(feature)}
-                          style={{
-                            background: 'none',
-                            border: 'none',
-                            color: '#ef4444',
-                            cursor: 'pointer',
-                            fontSize: '16px',
-                            fontWeight: 'bold',
-                          }}
-                          title="Remove Feature"
-                        >
-                          ×
-                        </button>
+                            ×
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                    {isFeatureChecked && (
+                      <div
+                        style={{ display: 'flex', gap: '4px', flexWrap: 'wrap', marginTop: '6px' }}
+                      >
+                        {actionsToRender.map((action) => {
+                          const checked = assignedActions.includes(action)
+                          const meta = ACTION_STYLES[action] || {
+                            label: action,
+                            color: '#334155',
+                            bg: '#f1f5f9',
+                            border: '#cbd5e1',
+                          }
+                          return (
+                            <label
+                              key={action}
+                              style={{
+                                fontSize: '11px',
+                                fontWeight: '600',
+                                color: checked ? meta.color : '#64748b',
+                                background: checked ? meta.bg : '#f8fafc',
+                                border: `1px solid ${checked ? meta.border : '#e2e8f0'}`,
+                                padding: '2px 7px',
+                                borderRadius: '999px',
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '4px',
+                                cursor: isEditing ? 'pointer' : 'default',
+                                margin: 0,
+                              }}
+                            >
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                onChange={() => togglePermission(feature, action)}
+                                disabled={!isEditing}
+                                style={{ accentColor: meta.color, width: '11px', height: '11px' }}
+                              />
+                              <span>{meta.label}</span>
+                            </label>
+                          )
+                        })}
                       </div>
                     )}
                   </div>
-                  {isFeatureChecked && (
-                    <div
-                      style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', marginTop: '12px' }}
-                    >
-                      {actionsToRender.map((action) => (
-                        <label
-                          key={action}
-                          style={{
-                            fontSize: '12px',
-                            color: t.text,
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: '4px',
-                            cursor: isEditing ? 'pointer' : 'default',
-                            margin: 0,
-                          }}
-                        >
-                          <input
-                            type="checkbox"
-                            checked={assignedActions.includes(action)}
-                            onChange={() => togglePermission(feature, action)}
-                            disabled={!isEditing}
-                            style={{ accentColor: t.primary }}
-                          />
-                          <span style={{ textTransform: 'capitalize' }}>{action}</span>
-                        </label>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              )
-            })}
-          </div>
-        )}
+                )
+              })}
+            </div>
+          ))}
 
-        <SpecializationPermissionsSection
-          value={permissions}
-          onChange={(nextPermissions) => {
-            if (!isEditing) return
-            setPermissions(nextPermissions)
-          }}
-          onCatalogLoaded={(keys) => {
-            setSpecializationKeySet(keys)
-            setFeatureList((prev) => prev.filter((f) => !keys.has(f)))
-          }}
-          disabled={!isEditing}
-          title="Specialization & SOAP Notes Permissions"
-          subtitle="Configure specializations and individual SOAP assessment questions permitted for this clinic."
-        />
+        {(permView === 'all' || permView === 'specializations') && (
+          <SpecializationPermissionsSection
+            value={permissions}
+            onChange={(nextPermissions) => {
+              if (!isEditing) return
+              setPermissions(nextPermissions)
+            }}
+            onCatalogLoaded={(keys) => {
+              setSpecializationKeySet(keys)
+              setFeatureList((prev) => prev.filter((f) => !keys.has(f)))
+            }}
+            disabled={!isEditing}
+            title="Specialization & SOAP Notes Permissions"
+            subtitle=""
+          />
+        )}
       </div>
     </div>
   )

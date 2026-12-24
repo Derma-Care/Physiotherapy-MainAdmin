@@ -47,6 +47,9 @@ import {
   X,
   User,
   Briefcase,
+  GitBranch,
+  ShieldCheck,
+  Check,
 } from 'lucide-react'
 
 const TABS = ['Basic Details', 'Additional Details', 'Branch Details', 'Permissions']
@@ -198,51 +201,53 @@ const calculateSubscriptionDates = (subscriptionType) => {
 
 const inp = (hasErr, disabled) => ({
   width: '100%',
-  padding: '8px 12px',
-  border: `1.5px solid ${hasErr ? '#ef4444' : '#e5e7eb'}`,
+  padding: '7px 10px',
+  border: `1.5px solid ${hasErr ? '#ef4444' : '#e2e8f0'}`,
   borderRadius: '8px',
-  fontSize: '13px',
-  color: '#374151',
-  background: disabled ? '#f9fafb' : '#fff',
+  fontSize: '12.5px',
+  color: '#1e293b',
+  background: disabled ? '#f8fafc' : '#fff',
   outline: 'none',
-  transition: 'border-color 0.2s',
+  transition: 'border-color 0.2s, box-shadow 0.2s',
   fontFamily: 'inherit',
 })
 
 const lbl = {
-  fontSize: '12px',
-  fontWeight: '600',
-  color: '#374151',
-  marginBottom: '5px',
+  fontSize: '11px',
+  fontWeight: '700',
+  color: '#475569',
+  textTransform: 'uppercase',
+  letterSpacing: '0.04em',
+  marginBottom: '4px',
   display: 'block',
 }
 
 const errTxt = { color: '#ef4444', fontSize: '11px', marginTop: '4px' }
 
-const SectionBar = ({ text }) => (
+const SectionBar = ({ text, accent = '#2563eb' }) => (
   <div
     style={{
       display: 'flex',
       alignItems: 'center',
-      gap: '10px',
-      marginBottom: '14px',
-      marginTop: '6px',
+      gap: '8px',
+      marginBottom: '12px',
+      marginTop: '2px',
     }}
   >
     <span
       style={{
-        width: '3px',
-        height: '18px',
-        background: '#1a3a6b',
-        borderRadius: '2px',
+        width: '3.5px',
+        height: '16px',
+        background: accent,
+        borderRadius: '3px',
         flexShrink: 0,
       }}
     />
-    <span style={{ fontSize: '13px', fontWeight: '700', color: '#0c447c' }}>{text}</span>
+    <span style={{ fontSize: '13px', fontWeight: '700', color: '#0f172a' }}>{text}</span>
   </div>
 )
 
-const Divider = () => <div style={{ borderTop: '0.5px solid #e5e7eb', margin: '18px 0' }} />
+const Divider = () => <div style={{ borderTop: '1px solid #e2e8f0', margin: '20px 0' }} />
 
 const Field = ({ label, required, error, children }) => (
   <div>
@@ -380,6 +385,15 @@ const ClinicDetails = () => {
       .catch((err) => console.warn('Failed to load specialization catalog:', err))
   }, [])
 
+  const normalizeSpecializationList = (list = []) =>
+    (Array.isArray(list) ? list : []).map((s) => {
+      if (typeof s === 'string') return s
+      return {
+        id: s?.id || s?._id || s?.specializationId || '',
+        specializationName: s?.specializationName || '',
+      }
+    })
+
   const isClinicSpecSelected = (selectedSpecs, spec) =>
     (Array.isArray(selectedSpecs) ? selectedSpecs : []).some(
       (s) =>
@@ -419,7 +433,7 @@ const ClinicDetails = () => {
         : [
           ...currentSpecs,
           {
-            _id: spec.specializationId,
+            id: spec.specializationId,
             specializationName: spec.specializationName,
           },
         ]
@@ -537,6 +551,9 @@ const ClinicDetails = () => {
         OPTIONAL_BASIC,
         clinicData || {},
       )
+      if (Array.isArray(payload.specialization)) {
+        payload.specialization = normalizeSpecializationList(payload.specialization)
+      }
 
       // Sync added/removed specializations into clinic permissions so Permissions tab stays updated
       const prevSpecs = Array.isArray(clinicData?.specialization) ? clinicData.specialization : []
@@ -657,6 +674,9 @@ const ClinicDetails = () => {
         payload.branchLimit = parseInt(payload.branchLimit, 10)
       }
       payload.needToGenerateSSlotsByDefault = toBool(editableClinicData.needToGenerateSSlotsByDefault)
+      if (Array.isArray(payload.specialization)) {
+        payload.specialization = normalizeSpecializationList(payload.specialization)
+      }
 
       // Same idea as handleSaveBasic — remember which document/optional fields
       // were explicitly cleared this save so we can re-force them empty after
@@ -708,37 +728,52 @@ const ClinicDetails = () => {
     <div style={{ fontFamily: 'inherit' }}>
       <style>{`
         .cd-tab {
-          padding: 9px 18px; border: none; background: transparent;
-          font-size: 13px; font-weight: 500; color: #6b7280;
-          cursor: pointer; border-bottom: 2px solid transparent;
-          transition: all 0.18s; white-space: nowrap;
+          padding: 9px 14px; border: none; background: transparent;
+          font-size: 12.5px; font-weight: 600; color: #64748b;
+          cursor: pointer; border-bottom: 2.5px solid transparent;
+          transition: all 0.16s; white-space: nowrap;
+          display: inline-flex; align-items: center; gap: 6px;
         }
-        .cd-tab:hover { color: #1a3a6b; }
-        .cd-tab.active { color: #1a3a6b; font-weight: 700; border-bottom: 2px solid #1a3a6b; }
-        .cd-input:focus { border-color: #1a3a6b !important; box-shadow: 0 0 0 3px rgba(24,95,165,0.10); }
+        .cd-tab:hover { color: #1e3a8a; background: #f8fafc; }
+        .cd-tab.active {
+          color: #1e3a8a; font-weight: 700;
+          border-bottom: 2.5px solid #2563eb;
+          background: #eff6ff;
+        }
+        .cd-input:focus { border-color: #2563eb !important; box-shadow: 0 0 0 3px rgba(37,99,235,0.12); }
+        .cd-card {
+          background: #ffffff;
+          border: 1px solid #e2e8f0;
+          border-radius: 11px;
+          padding: 13px 16px;
+          margin-bottom: 12px;
+          box-shadow: 0 1px 3px rgba(15, 23, 42, 0.03);
+        }
         .cd-btn-primary {
           display: inline-flex; align-items: center; gap: 6px;
-          padding: 8px 18px; border-radius: 8px;
-          background: #1a3a6b; color: #fff; border: none;
-          font-weight: 600; font-size: 13px; cursor: pointer;
-          transition: background 0.15s;
+          padding: 7px 15px; border-radius: 8px;
+          background: linear-gradient(135deg, #1d4ed8 0%, #1e3a8a 100%);
+          color: #fff; border: none;
+          font-weight: 600; font-size: 12.5px; cursor: pointer;
+          box-shadow: 0 2px 8px rgba(30, 58, 138, 0.2);
+          transition: transform 0.15s;
         }
-        .cd-btn-primary:hover { background: #0c447c; }
+        .cd-btn-primary:hover { transform: translateY(-1px); }
         .cd-btn-secondary {
           display: inline-flex; align-items: center; gap: 6px;
-          padding: 8px 16px; border-radius: 8px;
-          background: #fff; color: #374151;
-          border: 1.5px solid #e5e7eb;
-          font-weight: 600; font-size: 13px; cursor: pointer;
-          transition: background 0.15s;
+          padding: 7px 14px; border-radius: 8px;
+          background: #fff; color: #334155;
+          border: 1.5px solid #e2e8f0;
+          font-weight: 600; font-size: 12.5px; cursor: pointer;
+          transition: background 0.15s, border-color 0.15s;
         }
-        .cd-btn-secondary:hover { background: #f0f5fb; }
+        .cd-btn-secondary:hover { background: #f8fafc; border-color: #cbd5e1; }
         .cd-btn-danger {
           display: inline-flex; align-items: center; gap: 6px;
-          padding: 8px 16px; border-radius: 8px;
-          background: #fff; color: #dc2626;
-          border: 1.5px solid #fca5a5;
-          font-weight: 600; font-size: 13px; cursor: pointer;
+          padding: 7px 14px; border-radius: 8px;
+          background: #fef2f2; color: #dc2626;
+          border: 1.5px solid #fecaca;
+          font-weight: 600; font-size: 12.5px; cursor: pointer;
           transition: all 0.15s;
         }
         .cd-btn-danger:hover { background: #dc2626; color: #fff; border-color: #dc2626; }
@@ -746,77 +781,145 @@ const ClinicDetails = () => {
 
       <div
         style={{
-          background: '#1a3a6b',
-          borderRadius: '10px 10px 0 0',
-          padding: '16px 20px',
+          background: 'linear-gradient(135deg, #0f172a 0%, #1e3a8a 60%, #1d4ed8 100%)',
+          borderRadius: '12px 12px 0 0',
+          padding: '12px 18px',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
+          flexWrap: 'wrap',
+          gap: '10px',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-          <div
-            style={{
-              width: '38px',
-              height: '38px',
-              borderRadius: '9px',
-              background: 'rgba(255,255,255,0.18)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <Building2 size={18} color="#fff" />
-          </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+          {clinicData?.hospitalLogo ? (
+            <img
+              src={
+                clinicData.hospitalLogo.startsWith('data:')
+                  ? clinicData.hospitalLogo
+                  : `data:image/jpeg;base64,${clinicData.hospitalLogo}`
+              }
+              alt={clinicData.name || 'Clinic'}
+              style={{
+                width: '36px',
+                height: '36px',
+                borderRadius: '9px',
+                objectFit: 'cover',
+                border: '1.5px solid rgba(255,255,255,0.3)',
+                background: '#fff',
+              }}
+            />
+          ) : (
+            <div
+              style={{
+                width: '36px',
+                height: '36px',
+                borderRadius: '9px',
+                background: 'rgba(255,255,255,0.16)',
+                border: '1px solid rgba(255,255,255,0.22)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <Building2 size={18} color="#fff" />
+            </div>
+          )}
           <div>
-            <h5 style={{ margin: 0, color: '#fff', fontWeight: '700', fontSize: '16px' }}>
-              Clinic Details
-            </h5>
-            {clinicData?.name && (
-              <span style={{ fontSize: '12px', color: 'rgba(255,255,255,0.75)' }}>
-                {clinicData.name}
-              </span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+              <h5 style={{ margin: 0, color: '#fff', fontWeight: '800', fontSize: '16px' }}>
+                {clinicData?.name || 'Clinic Details'}
+              </h5>
+              {clinicData?.subscription && (
+                <span
+                  style={{
+                    fontSize: '10.5px',
+                    fontWeight: '700',
+                    color: '#bfdbfe',
+                    background: 'rgba(255,255,255,0.14)',
+                    border: '1px solid rgba(255,255,255,0.22)',
+                    padding: '1px 8px',
+                    borderRadius: '999px',
+                  }}
+                >
+                  {clinicData.subscription}
+                </span>
+              )}
+              {clinicData?.status && (
+                <span
+                  style={{
+                    fontSize: '10.5px',
+                    fontWeight: '700',
+                    color: clinicData.status === 'VERIFIED' ? '#bbf7d0' : '#fde68a',
+                    background:
+                      clinicData.status === 'VERIFIED'
+                        ? 'rgba(16,185,129,0.22)'
+                        : 'rgba(245,158,11,0.22)',
+                    border:
+                      clinicData.status === 'VERIFIED'
+                        ? '1px solid rgba(52,211,153,0.45)'
+                        : '1px solid rgba(251,191,36,0.45)',
+                    padding: '1px 8px',
+                    borderRadius: '999px',
+                  }}
+                >
+                  {clinicData.status}
+                </span>
+              )}
+            </div>
+            {(clinicData?.city || clinicData?.branch || clinicData?.clinicOwner) && (
+              <div style={{ fontSize: '11.5px', color: '#cbd5e1', marginTop: '2px' }}>
+                {[clinicData?.city, clinicData?.branch, clinicData?.clinicOwner]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </div>
             )}
           </div>
         </div>
         <button
           onClick={() => navigate(-1)}
           style={{
-            display: 'flex',
+            display: 'inline-flex',
             alignItems: 'center',
-            gap: '6px',
-            padding: '7px 16px',
-            borderRadius: '10px',
-            background: '#fff',
-            color: '#1a3a6b',
-            border: '1.5px solid #1a3a6b',
+            gap: '5px',
+            padding: '6px 12px',
+            borderRadius: '8px',
+            background: 'rgba(255,255,255,0.14)',
+            color: '#fff',
+            border: '1px solid rgba(255,255,255,0.25)',
             fontWeight: '600',
-            fontSize: '13px',
+            fontSize: '12.5px',
             cursor: 'pointer',
           }}
         >
-          <ArrowLeft size={14} /> Back
+          <ArrowLeft size={13} /> Back
         </button>
       </div>
 
       <div
         style={{
           background: '#fff',
-          borderLeft: '0.5px solid #d0dce9',
-          borderRight: '0.5px solid #d0dce9',
+          borderLeft: '1px solid #e2e8f0',
+          borderRight: '1px solid #e2e8f0',
           display: 'flex',
-          gap: '4px',
+          gap: '2px',
           overflowX: 'auto',
-          borderBottom: '1px solid #e5e7eb',
-          padding: '0 16px',
+          borderBottom: '1px solid #e2e8f0',
+          padding: '0 12px',
         }}
       >
-        {TABS.map((label, idx) => (
+        {[
+          { label: 'Basic Details', icon: Building2 },
+          { label: 'Additional Details', icon: FileText },
+          { label: 'Branch Details', icon: GitBranch },
+          { label: 'Permissions', icon: ShieldCheck },
+        ].map(({ label, icon: TabIcon }, idx) => (
           <button
             key={idx}
             className={`cd-tab ${activeTab === idx ? 'active' : ''}`}
             onClick={() => handleTabChange(idx)}
           >
+            <TabIcon size={13} />
             {label}
           </button>
         ))}
@@ -824,11 +927,11 @@ const ClinicDetails = () => {
 
       <div
         style={{
-          background: '#fff',
-          border: '0.5px solid #d0dce9',
+          background: '#f8fafc',
+          border: '1px solid #e2e8f0',
           borderTop: 'none',
-          borderRadius: '0 0 10px 10px',
-          padding: '20px 24px 28px',
+          borderRadius: '0 0 12px 12px',
+          padding: '14px 16px 18px',
         }}
       >
         {loading ? (
@@ -839,8 +942,9 @@ const ClinicDetails = () => {
           <>
             {activeTab === 0 && (
               <div>
-                <SectionBar text="Basic Information" />
-                <CRow className="g-3 mb-3">
+                <div className="cd-card">
+                  <SectionBar text="Basic Information" accent="#2563eb" />
+                  <CRow className="g-3 mb-2">
                   <CCol md={6}>
                     <Field label="Clinic Name" required error={formErrors.name}>
                       <input
@@ -954,13 +1058,13 @@ const ClinicDetails = () => {
                   <CCol md={12}>
                     <div style={{ marginTop: '6px' }}>
                       <label style={lbl}>Specializations</label>
-                      <div style={{ fontSize: '12px', color: '#6b7280', marginBottom: '10px' }}>
+                      <div style={{ fontSize: '12px', color: '#64748b', marginBottom: '10px' }}>
                         {isEditing
                           ? 'Select or update specializations for this clinic (automatically syncs permissions).'
                           : 'Specializations currently assigned to this clinic.'}
                       </div>
                       {specializationCatalog.length === 0 ? (
-                        <div style={{ fontSize: '12px', color: '#9ca3af' }}>
+                        <div style={{ fontSize: '12px', color: '#94a3b8' }}>
                           No specializations available.
                         </div>
                       ) : (
@@ -984,18 +1088,18 @@ const ClinicDetails = () => {
                                   alignItems: 'center',
                                   gap: '10px',
                                   padding: '10px 12px',
-                                  borderRadius: '8px',
-                                  border: `1.5px solid ${selected ? '#1a3a6b' : '#e5e7eb'}`,
+                                  borderRadius: '10px',
+                                  border: `1.5px solid ${selected ? '#2563eb' : '#e2e8f0'}`,
                                   backgroundColor: selected
                                     ? '#eff6ff'
                                     : isEditing
                                       ? '#ffffff'
-                                      : '#f9fafb',
+                                      : '#f8fafc',
                                   cursor: isEditing ? 'pointer' : 'not-allowed',
                                   fontSize: '13px',
                                   fontWeight: selected ? '600' : '500',
-                                  color: selected ? '#1a3a6b' : '#4b5563',
-                                  opacity: !isEditing && !selected ? 0.7 : 1,
+                                  color: selected ? '#1e3a8a' : '#475569',
+                                  opacity: !isEditing && !selected ? 0.65 : 1,
                                   margin: 0,
                                 }}
                               >
@@ -1005,7 +1109,7 @@ const ClinicDetails = () => {
                                   disabled={!isEditing}
                                   onChange={() => toggleClinicSpecialization(spec)}
                                   style={{
-                                    accentColor: '#1a3a6b',
+                                    accentColor: '#2563eb',
                                     width: '16px',
                                     height: '16px',
                                     flexShrink: 0,
@@ -1021,14 +1125,23 @@ const ClinicDetails = () => {
                     </div>
                   </CCol>
                 </CRow>
+                </div>
 
-                <Divider />
-
-                <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+                <div
+                  style={{
+                    display: 'flex',
+                    gap: '10px',
+                    flexWrap: 'wrap',
+                    background: '#fff',
+                    border: '1px solid #e2e8f0',
+                    borderRadius: '12px',
+                    padding: '14px 18px',
+                  }}
+                >
                   {isEditing ? (
                     <>
                       <button className="cd-btn-primary" onClick={handleSaveBasic}>
-                        <Save size={14} /> Save
+                        <Save size={14} /> Save Changes
                       </button>
                       <button
                         className="cd-btn-secondary"
@@ -1044,7 +1157,7 @@ const ClinicDetails = () => {
                   ) : (
                     <>
                       <button className="cd-btn-primary" onClick={() => setIsEditing(true)}>
-                        <Edit2 size={14} /> Edit
+                        <Edit2 size={14} /> Edit Basic Details
                       </button>
                       <button className="cd-btn-danger" onClick={() => setShowDeleteModal(true)}>
                         <Trash2 size={14} /> Delete Clinic
@@ -1057,8 +1170,9 @@ const ClinicDetails = () => {
 
             {activeTab === 1 && (
               <div>
-                <SectionBar text="Clinic Settings" />
-                <CRow className="g-3 mb-2">
+                <div className="cd-card">
+                  <SectionBar text="Clinic Settings & Configuration" accent="#4f46e5" />
+                  <CRow className="g-3 mb-2">
                   <CCol md={6}>
                     <Field label="Email" required error={formErrors.emailAddress}>
                       <input
@@ -1592,6 +1706,7 @@ const ClinicDetails = () => {
                     </Field>
                   </CCol>
                 </CRow>
+                </div>
 
                 {(() => {
                   const DOC_FIELDS = [
@@ -1618,10 +1733,9 @@ const ClinicDetails = () => {
                   if (!hasAnyDoc) return null
 
                   return (
-                    <>
-                      <Divider />
-                      <SectionBar text="Documents" />
-                      <CRow className="g-3 mb-3">
+                    <div className="cd-card">
+                      <SectionBar text="Compliance & Documents" accent="#059669" />
+                      <CRow className="g-3">
                         {visibleDocFields.map(([label, key]) => (
                           <CCol md={6} key={key}>
                             <label style={lbl}>{label}</label>
@@ -1650,16 +1764,25 @@ const ClinicDetails = () => {
                           </CCol>
                         )}
                       </CRow>
-                    </>
+                    </div>
                   )
                 })()}
 
-                <Divider />
-                <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+                <div
+                  style={{
+                    display: 'flex',
+                    gap: '10px',
+                    flexWrap: 'wrap',
+                    background: '#fff',
+                    border: '1px solid #e2e8f0',
+                    borderRadius: '12px',
+                    padding: '14px 18px',
+                  }}
+                >
                   {isEditingAdditional ? (
                     <>
                       <button className="cd-btn-primary" onClick={handleSaveAdditional}>
-                        <Save size={14} /> Save
+                        <Save size={14} /> Save Additional Details
                       </button>
                       <button
                         className="cd-btn-secondary"
@@ -1674,7 +1797,7 @@ const ClinicDetails = () => {
                     </>
                   ) : (
                     <button className="cd-btn-primary" onClick={() => setIsEditingAdditional(true)}>
-                      <Edit2 size={14} /> Edit
+                      <Edit2 size={14} /> Edit Additional Details
                     </button>
                   )}
                 </div>
@@ -1705,7 +1828,13 @@ const ClinicDetails = () => {
       </div>
 
       <CModal visible={showDeleteModal} onClose={() => setShowDeleteModal(false)} backdrop="static">
-        <CModalHeader style={{ background: '#1a3a6b', borderBottom: 'none', padding: '14px 20px' }}>
+        <CModalHeader
+          style={{
+            background: 'linear-gradient(135deg, #7f1d1d 0%, #dc2626 100%)',
+            borderBottom: 'none',
+            padding: '15px 20px',
+          }}
+        >
           <strong style={{ color: '#fff', fontSize: '15px' }}>Delete Clinic</strong>
         </CModalHeader>
         <CModalBody style={{ padding: '20px 24px', fontSize: '14px', color: '#374151' }}>

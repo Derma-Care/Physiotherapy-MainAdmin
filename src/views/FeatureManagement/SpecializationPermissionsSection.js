@@ -363,26 +363,26 @@ const SpecializationPermissionsSection = ({
   )
 
   return (
-    <div style={{ marginTop: '14px' }}>
+    <div style={{ marginTop: '10px' }}>
       <style>{`
         .sps-spec-card {
           border: 1.5px solid #e2e8f0;
-          border-radius: 12px;
+          border-radius: 10px;
           background: #ffffff;
           overflow: hidden;
           transition: border-color 0.2s ease, box-shadow 0.2s ease;
         }
         .sps-spec-card:hover {
           border-color: #cbd5e1;
-          box-shadow: 0 3px 10px rgba(15, 23, 42, 0.04);
+          box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
         }
         .sps-field-chip {
           display: flex;
           align-items: flex-start;
           justify-content: space-between;
-          gap: 8px;
-          padding: 8px 11px;
-          border-radius: 8px;
+          gap: 6px;
+          padding: 5px 8px;
+          border-radius: 7px;
           transition: all 0.15s ease;
           user-select: none;
         }
@@ -408,64 +408,65 @@ const SpecializationPermissionsSection = ({
           justifyContent: 'space-between',
           alignItems: 'center',
           flexWrap: 'wrap',
-          gap: '12px',
-          marginBottom: '14px',
-          padding: '14px 16px',
-          borderRadius: '12px',
+          gap: '8px',
+          marginBottom: '8px',
+          padding: '9px 12px',
+          borderRadius: '10px',
           background: 'linear-gradient(to right, #f8fafc, #f0f9ff)',
           border: '1px solid #e2e8f0',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '9px' }}>
           <div
             style={{
-              width: '38px',
-              height: '38px',
-              borderRadius: '10px',
+              width: '30px',
+              height: '30px',
+              borderRadius: '8px',
               background: 'linear-gradient(135deg, #185fa5 0%, #1e3a8a 100%)',
               color: '#ffffff',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
               flexShrink: 0,
-              boxShadow: '0 3px 8px rgba(24, 95, 165, 0.22)',
             }}
           >
-            <ClipboardList size={19} />
+            <ClipboardList size={15} />
           </div>
           <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-              <span style={{ fontSize: '16px', fontWeight: '800', color: '#0f172a' }}>{title}</span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+              <span style={{ fontSize: '13.5px', fontWeight: '800', color: '#0f172a' }}>{title}</span>
               {!loading && visibleCatalog.length > 0 && (
                 <span
                   style={{
-                    fontSize: '11px',
+                    fontSize: '10.5px',
                     fontWeight: '700',
                     color: '#0369a1',
                     backgroundColor: '#e0f2fe',
                     border: '1px solid #bae6fd',
-                    padding: '2px 9px',
+                    padding: '1px 8px',
                     borderRadius: '999px',
                   }}
                 >
-                  {enabledSpecsCount}/{visibleCatalog.length} Specializations ·{' '}
-                  {enabledQuestionsCount}/{totalQuestionsCount} Questions
+                  {enabledSpecsCount}/{visibleCatalog.length} Specs ·{' '}
+                  {enabledQuestionsCount}/{totalQuestionsCount} Qs
                 </span>
               )}
             </div>
-            <div style={{ fontSize: '12px', color: '#64748b', marginTop: '2px' }}>{subtitle}</div>
+            {subtitle && (
+              <div style={{ fontSize: '11px', color: '#64748b', marginTop: '1px' }}>{subtitle}</div>
+            )}
           </div>
         </div>
 
         {/* Toolbar Controls */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
           <div style={{ position: 'relative' }}>
             <Search
-              size={14}
+              size={13}
               color="#94a3b8"
               style={{
                 position: 'absolute',
-                left: '10px',
+                left: '9px',
                 top: '50%',
                 transform: 'translateY(-50%)',
               }}
@@ -477,11 +478,11 @@ const SpecializationPermissionsSection = ({
               onChange={(e) => setSearchTerm(e.target.value)}
               className="sps-search"
               style={{
-                padding: '6px 28px 6px 30px',
-                borderRadius: '8px',
+                padding: '4px 26px 4px 28px',
+                borderRadius: '7px',
                 border: '1.5px solid #cbd5e1',
-                fontSize: '12.5px',
-                width: '235px',
+                fontSize: '12px',
+                width: '215px',
                 backgroundColor: '#ffffff',
                 color: '#0f172a',
               }}
@@ -648,7 +649,13 @@ const SpecializationPermissionsSection = ({
             : 'No specializations match your search.'}
         </div>
       ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fill, minmax(330px, 1fr))',
+            gap: '7px',
+          }}
+        >
           {filteredCatalog.map((spec) => {
             const specKey = getSpecPermissionKey(spec)
             const isSpecEnabled = isKeyChecked(specKey)
@@ -680,6 +687,7 @@ const SpecializationPermissionsSection = ({
                 className="sps-spec-card"
                 style={{
                   borderColor: isSpecEnabled ? '#bfdbfe' : '#e2e8f0',
+                  gridColumn: isExpanded ? '1 / -1' : undefined,
                 }}
               >
                 {/* Specialization Header Row */}
@@ -689,8 +697,8 @@ const SpecializationPermissionsSection = ({
                     justifyContent: 'space-between',
                     alignItems: 'center',
                     flexWrap: 'wrap',
-                    gap: '10px',
-                    padding: '10px 14px',
+                    gap: '6px',
+                    padding: '7px 10px',
                     backgroundColor: isExpanded ? '#f8fafc' : '#ffffff',
                     borderBottom: isExpanded ? '1px solid #e2e8f0' : 'none',
                   }}
@@ -699,9 +707,9 @@ const SpecializationPermissionsSection = ({
                     style={{
                       display: 'flex',
                       alignItems: 'center',
-                      gap: '10px',
+                      gap: '7px',
                       minWidth: 0,
-                      flex: '1 1 260px',
+                      flex: '1 1 200px',
                     }}
                   >
                     <button
@@ -716,8 +724,8 @@ const SpecializationPermissionsSection = ({
                         border: '1px solid #e2e8f0',
                         borderRadius: '6px',
                         background: '#ffffff',
-                        width: '26px',
-                        height: '26px',
+                        width: '23px',
+                        height: '23px',
                         cursor: 'pointer',
                         display: 'inline-flex',
                         alignItems: 'center',
@@ -727,7 +735,7 @@ const SpecializationPermissionsSection = ({
                       }}
                       title={isExpanded ? 'Collapse' : 'Expand SOAP questions'}
                     >
-                      {isExpanded ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
+                      {isExpanded ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
                     </button>
 
                     {/* Enable / Disable Specialization Pill */}
@@ -739,21 +747,21 @@ const SpecializationPermissionsSection = ({
                       style={{
                         display: 'inline-flex',
                         alignItems: 'center',
-                        gap: '7px',
-                        padding: '4px 10px',
-                        borderRadius: '7px',
+                        gap: '6px',
+                        padding: '3px 8px',
+                        borderRadius: '6px',
                         border: `1.5px solid ${isSpecEnabled ? '#3b82f6' : '#cbd5e1'}`,
                         backgroundColor: isSpecEnabled ? '#eff6ff' : '#ffffff',
                         color: isSpecEnabled ? '#1d4ed8' : '#64748b',
                         fontWeight: '700',
-                        fontSize: '13px',
+                        fontSize: '12px',
                         cursor: disabled ? 'not-allowed' : 'pointer',
                       }}
                     >
                       <span
                         style={{
-                          width: '15px',
-                          height: '15px',
+                          width: '14px',
+                          height: '14px',
                           borderRadius: '4px',
                           border: `1.5px solid ${isSpecEnabled ? '#2563eb' : '#cbd5e1'}`,
                           backgroundColor: isSpecEnabled ? '#2563eb' : '#ffffff',
@@ -764,64 +772,40 @@ const SpecializationPermissionsSection = ({
                           flexShrink: 0,
                         }}
                       >
-                        {isSpecEnabled && <Check size={11} strokeWidth={3} />}
+                        {isSpecEnabled && <Check size={10} strokeWidth={3} />}
                       </span>
                       <span>{spec.specializationName}</span>
                     </button>
 
                     {/* Mini progress + pill */}
-                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
-                      <div
-                        style={{
-                          width: '56px',
-                          height: '6px',
-                          borderRadius: '999px',
-                          backgroundColor: '#e2e8f0',
-                          overflow: 'hidden',
-                        }}
-                      >
-                        <div
-                          style={{
-                            width: `${pct}%`,
-                            height: '100%',
-                            backgroundColor: allSelected
-                              ? '#10b981'
-                              : selectedCount > 0
-                                ? '#3b82f6'
-                                : 'transparent',
-                            transition: 'width 0.2s ease',
-                          }}
-                        />
-                      </div>
-                      <span
-                        style={{
-                          fontSize: '11px',
-                          fontWeight: '700',
-                          color: allSelected
-                            ? '#059669'
+                    <span
+                      style={{
+                        fontSize: '10.5px',
+                        fontWeight: '700',
+                        color: allSelected
+                          ? '#059669'
+                          : selectedCount > 0
+                            ? '#1d4ed8'
+                            : '#64748b',
+                        backgroundColor: allSelected
+                          ? '#ecfdf5'
+                          : selectedCount > 0
+                            ? '#eff6ff'
+                            : '#f1f5f9',
+                        border: `1px solid ${
+                          allSelected
+                            ? '#a7f3d0'
                             : selectedCount > 0
-                              ? '#1d4ed8'
-                              : '#64748b',
-                          backgroundColor: allSelected
-                            ? '#ecfdf5'
-                            : selectedCount > 0
-                              ? '#eff6ff'
-                              : '#f1f5f9',
-                          border: `1px solid ${
-                            allSelected
-                              ? '#a7f3d0'
-                              : selectedCount > 0
-                                ? '#bfdbfe'
-                                : '#e2e8f0'
-                          }`,
-                          padding: '2px 8px',
-                          borderRadius: '999px',
-                          whiteSpace: 'nowrap',
-                        }}
-                      >
-                        {selectedCount}/{totalFields} Questions
-                      </span>
-                    </div>
+                              ? '#bfdbfe'
+                              : '#e2e8f0'
+                        }`,
+                        padding: '1px 7px',
+                        borderRadius: '999px',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      {selectedCount}/{totalFields}
+                    </span>
                   </div>
 
                   {/* Per-Specialization Quick Toggle */}
@@ -833,19 +817,19 @@ const SpecializationPermissionsSection = ({
                     style={{
                       display: 'inline-flex',
                       alignItems: 'center',
-                      gap: '5px',
-                      padding: '5px 11px',
-                      borderRadius: '7px',
+                      gap: '4px',
+                      padding: '3px 8px',
+                      borderRadius: '6px',
                       border: `1.5px solid ${allSelected ? '#86efac' : '#cbd5e1'}`,
                       backgroundColor: allSelected ? '#f0fdf4' : '#ffffff',
                       color: allSelected ? '#16a34a' : '#475569',
-                      fontSize: '11.5px',
+                      fontSize: '11px',
                       fontWeight: '700',
                       cursor: disabled ? 'not-allowed' : 'pointer',
                     }}
                   >
-                    {allSelected && <Check size={12} strokeWidth={3} />}
-                    <span>{allSelected ? 'All Selected' : 'Select All'}</span>
+                    {allSelected && <Check size={11} strokeWidth={3} />}
+                    <span>{allSelected ? 'All' : 'Select All'}</span>
                   </button>
                 </div>
 
@@ -853,10 +837,10 @@ const SpecializationPermissionsSection = ({
                 {isExpanded && (
                   <div
                     style={{
-                      padding: '12px 14px 14px',
+                      padding: '8px 10px 10px',
                       display: 'flex',
                       flexDirection: 'column',
-                      gap: '10px',
+                      gap: '7px',
                       backgroundColor: '#ffffff',
                     }}
                   >
@@ -1059,11 +1043,11 @@ const SpecializationPermissionsSection = ({
                           {isGroupExpanded && (
                             <div
                               style={{
-                                padding: '10px 12px',
+                                padding: '7px 9px',
                                 backgroundColor: '#ffffff',
                                 display: 'grid',
-                                gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))',
-                                gap: '8px',
+                                gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))',
+                                gap: '6px',
                               }}
                             >
                               {groupFields.map((field) => {
@@ -1079,10 +1063,10 @@ const SpecializationPermissionsSection = ({
                                       }`,
                                       backgroundColor: isChecked ? gStyle.bg : '#ffffff',
                                       cursor: disabled ? 'not-allowed' : 'pointer',
-                                      fontSize: '12.5px',
+                                      fontSize: '12px',
                                       fontWeight: isChecked ? '600' : '500',
                                       color: isChecked ? '#0f172a' : '#64748b',
-                                      lineHeight: '1.35',
+                                      lineHeight: '1.3',
                                     }}
                                   >
                                     <span

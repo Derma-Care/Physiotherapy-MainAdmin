@@ -17,16 +17,17 @@ import { ConfirmationModal } from '../../Utils/ConfirmationDelete'
 
 /* ── shared styles ── */
 const inp = (hasErr, disabled) => ({
-  width: '100%', padding: '8px 12px',
-  border: `1.5px solid ${hasErr ? '#ef4444' : '#e5e7eb'}`,
-  borderRadius: '8px', fontSize: '13px', color: '#374151',
-  background: disabled ? '#f9fafb' : '#fff',
-  outline: 'none', transition: 'border-color 0.2s', fontFamily: 'inherit',
+  width: '100%', padding: '9px 12px',
+  border: `1.5px solid ${hasErr ? '#ef4444' : '#e2e8f0'}`,
+  borderRadius: '9px', fontSize: '13px', color: '#1e293b',
+  background: disabled ? '#f8fafc' : '#fff',
+  outline: 'none', transition: 'border-color 0.2s, box-shadow 0.2s', fontFamily: 'inherit',
 })
 
 const lbl = {
-  fontSize: '12px', fontWeight: '600',
-  color: '#374151', marginBottom: '5px', display: 'block',
+  fontSize: '11.5px', fontWeight: '700',
+  color: '#475569', textTransform: 'uppercase', letterSpacing: '0.04em',
+  marginBottom: '6px', display: 'block',
 }
 
 const errTxt = { color: '#ef4444', fontSize: '11px', marginTop: '4px' }
@@ -43,8 +44,8 @@ const Field = ({ label, required, error, children }) => (
 
 const SectionBar = ({ text }) => (
   <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '14px' }}>
-    <span style={{ width: '3px', height: '18px', background: '#1a3a6b', borderRadius: '2px', flexShrink: 0 }} />
-    <span style={{ fontSize: '13px', fontWeight: '700', color: '#0c447c' }}>{text}</span>
+    <span style={{ width: '4px', height: '18px', background: '#2563eb', borderRadius: '3px', flexShrink: 0 }} />
+    <span style={{ fontSize: '13.5px', fontWeight: '700', color: '#0f172a' }}>{text}</span>
   </div>
 )
 
@@ -327,37 +328,39 @@ const handleSubmit = async () => {
     <div>
       <style>{`
         .abf-table thead th {
-          background: #1a3a6b !important; color: #fff !important;
-          font-size: 12px; font-weight: 600; padding: 12px 14px;
-          border: none; letter-spacing: 0.3px;
+          background: #f8fafc !important; color: #475569 !important;
+          font-size: 11px; font-weight: 700; text-transform: uppercase;
+          letter-spacing: 0.05em; padding: 10px 12px;
+          border-bottom: 1.5px solid #e2e8f0 !important; border-top: none !important;
+          white-space: nowrap;
         }
-        .abf-table tbody tr { font-size: 13px; transition: background 0.15s; }
-        .abf-table tbody tr:hover { background: #eef4fb !important; }
-        .abf-table tbody td { padding: 11px 14px; vertical-align: middle; border-color: #f0f0f0; color: #374151; }
+        .abf-table tbody tr { font-size: 12.5px; transition: background 0.15s; }
+        .abf-table tbody tr:hover { background: #f8faff !important; }
+        .abf-table tbody td { padding: 8px 12px; vertical-align: middle; border-color: #f1f5f9; color: #334155; }
         .abf-action-btn {
-          width: 30px; height: 30px; border-radius: 7px;
-          border: 1.5px solid transparent; background: transparent;
+          width: 31px; height: 31px; border-radius: 8px;
+          border: 1.5px solid transparent; background: #fff;
           display: flex; align-items: center; justify-content: center;
-          cursor: pointer; transition: all 0.2s;
+          cursor: pointer; transition: all 0.18s;
         }
-        .abf-action-btn.view   { border-color: #1a3a6b; color: #1a3a6b; }
-        .abf-action-btn.view:hover   { background: #1a3a6b; color: #fff; }
-        .abf-action-btn.edit   { border-color: #f9a825; color: #f9a825; }
-        .abf-action-btn.edit:hover   { background: #f9a825; color: #fff; }
-        .abf-action-btn.delete { border-color: #ef4444; color: #ef4444; }
-        .abf-action-btn.delete:hover { background: #ef4444; color: #fff; }
+        .abf-action-btn.view   { border-color: #c7d2fe; color: #3730a3; background: #eef2ff; }
+        .abf-action-btn.view:hover   { background: #4338ca; color: #fff; border-color: #4338ca; }
+        .abf-action-btn.edit   { border-color: #fde68a; color: #b45309; background: #fffbeb; }
+        .abf-action-btn.edit:hover   { background: #d97706; color: #fff; border-color: #d97706; }
+        .abf-action-btn.delete { border-color: #fecaca; color: #dc2626; background: #fef2f2; }
+        .abf-action-btn.delete:hover { background: #dc2626; color: #fff; border-color: #dc2626; }
         .abf-page-btn {
           height: 32px; min-width: 32px; padding: 0 10px;
-          border-radius: 8px; border: 1.5px solid #e5e7eb;
-          background: #fff; color: #374151; font-size: 12px; font-weight: 600;
-          cursor: pointer; transition: all 0.2s;
+          border-radius: 8px; border: 1.5px solid #e2e8f0;
+          background: #fff; color: #334155; font-size: 12px; font-weight: 600;
+          cursor: pointer; transition: all 0.18s;
           display: inline-flex; align-items: center; justify-content: center;
           gap: 4px; white-space: nowrap;
         }
-        .abf-page-btn:hover:not(:disabled):not(.active) { border-color: #1a3a6b; color: #1a3a6b; background: #eef4fb; }
-        .abf-page-btn.active { background: #1a3a6b; color: #fff; border-color: #1a3a6b; }
+        .abf-page-btn:hover:not(:disabled):not(.active) { border-color: #2563eb; color: #2563eb; background: #eff6ff; }
+        .abf-page-btn.active { background: #1e3a8a; color: #fff; border-color: #1e3a8a; }
         .abf-page-btn:disabled { opacity: 0.4; cursor: not-allowed; }
-        .abf-input:focus { border-color: #1a3a6b !important; box-shadow: 0 0 0 3px rgba(24,95,165,0.10); }
+        .abf-input:focus { border-color: #2563eb !important; box-shadow: 0 0 0 3px rgba(37,99,235,0.12); }
       `}</style>
 
       {/* ── toast alerts ── */}
@@ -386,26 +389,53 @@ const handleSubmit = async () => {
 
       {/* ── Page header ── */}
       <div style={{
+        background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '10px',
+        padding: '10px 14px', marginBottom: '10px',
         display: 'flex', justifyContent: 'space-between',
-        alignItems: 'center', marginBottom: '18px', flexWrap: 'wrap', gap: '12px',
+        alignItems: 'center', flexWrap: 'wrap', gap: '10px',
+        boxShadow: '0 1px 2px rgba(15, 23, 42, 0.03)',
       }}>
-        <div>
-          <h6 style={{ margin: 0, color: '#1a3a6b', fontWeight: '700', fontSize: '15px' }}>Branch Management</h6>
-          <p style={{ margin: '2px 0 0', fontSize: '12px', color: '#6b7280' }}>
-            {filteredBranches.length} branch{filteredBranches.length !== 1 ? 'es' : ''} found
-            {isUnlimited
-              ? ' · Unlimited branches'
-              : parsedLimit !== null && !Number.isNaN(parsedLimit) && parsedLimit >= 0
-                ? ` · Limit: ${branches.length}/${parsedLimit}`
-                : ''}
-          </p>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+          <div style={{
+            width: '32px', height: '32px', borderRadius: '8px',
+            background: '#eff6ff', border: '1px solid #bfdbfe',
+            display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
+          }}>
+            <GitBranch size={16} color="#1d4ed8" />
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+            <h6 style={{ margin: 0, color: '#0f172a', fontWeight: '700', fontSize: '14px' }}>Branch Management</h6>
+            <span style={{
+              fontSize: '10.5px', fontWeight: '700', padding: '1px 8px', borderRadius: '999px',
+              background: '#f8fafc', color: '#475569', border: '1px solid #e2e8f0',
+            }}>
+              {filteredBranches.length} Branch{filteredBranches.length !== 1 ? 'es' : ''}
+            </span>
+            {isUnlimited ? (
+              <span style={{
+                fontSize: '10.5px', fontWeight: '700', padding: '1px 8px', borderRadius: '999px',
+                background: '#ecfdf5', color: '#047857', border: '1px solid #a7f3d0',
+              }}>
+                Unlimited
+              </span>
+            ) : parsedLimit !== null && !Number.isNaN(parsedLimit) && parsedLimit >= 0 ? (
+              <span style={{
+                fontSize: '10.5px', fontWeight: '700', padding: '1px 8px', borderRadius: '999px',
+                background: isBranchLimitReached ? '#fef3c7' : '#eff6ff',
+                color: isBranchLimitReached ? '#92400e' : '#1d4ed8',
+                border: `1px solid ${isBranchLimitReached ? '#fde68a' : '#bfdbfe'}`,
+              }}>
+                Quota: {branches.length}/{parsedLimit}
+              </span>
+            ) : null}
+          </div>
         </div>
         {isBranchLimitReached ? (
           <span style={{
-            display: 'inline-flex', alignItems: 'center', gap: '6px',
-            padding: '7px 14px', borderRadius: '10px',
+            display: 'inline-flex', alignItems: 'center', gap: '5px',
+            padding: '6px 12px', borderRadius: '8px',
             background: '#fef3c7', border: '1px solid #fde68a',
-            color: '#92400e', fontWeight: '600', fontSize: '12px',
+            color: '#92400e', fontWeight: '700', fontSize: '12px',
           }}>
             Branch Limit Reached
             {parsedLimit !== null && !Number.isNaN(parsedLimit)
@@ -416,25 +446,26 @@ const handleSubmit = async () => {
           <button
             onClick={handleAddNew}
             style={{
-              display: 'inline-flex', alignItems: 'center', gap: '7px',
-              padding: '8px 18px', borderRadius: '10px',
-              background: '#1a3a6b', color: '#fff', border: 'none',
-              fontWeight: '600', fontSize: '13px', cursor: 'pointer',
-              boxShadow: '0 4px 12px rgba(24,95,165,0.28)', transition: 'background 0.15s',
+              display: 'inline-flex', alignItems: 'center', gap: '6px',
+              padding: '7px 14px', borderRadius: '8px',
+              background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
+              color: '#fff', border: 'none',
+              fontWeight: '700', fontSize: '12.5px', cursor: 'pointer',
+              boxShadow: '0 3px 10px rgba(16, 185, 129, 0.25)', transition: 'transform 0.15s',
             }}
-            onMouseOver={(e) => (e.currentTarget.style.background = '#0c447c')}
-            onMouseOut={(e) => (e.currentTarget.style.background = '#1a3a6b')}
+            onMouseOver={(e) => (e.currentTarget.style.transform = 'translateY(-1px)')}
+            onMouseOut={(e) => (e.currentTarget.style.transform = 'translateY(0)')}
           >
-            <Plus size={15} /> Add New Branch
+            <Plus size={14} strokeWidth={2.5} /> Add New Branch
           </button>
         )}
       </div>
 
       {/* ── Search + Filter bar ── */}
       <div style={{
-        background: '#fff', borderRadius: '14px', padding: '14px 18px',
-        marginBottom: '16px', boxShadow: '0 2px 12px rgba(24,95,165,0.07)',
-        border: '1px solid #e8eef5', display: 'flex', gap: '12px',
+        background: '#fff', borderRadius: '10px', padding: '9px 12px',
+        marginBottom: '10px', boxShadow: '0 1px 2px rgba(15, 23, 42, 0.03)',
+        border: '1px solid #e2e8f0', display: 'flex', gap: '10px',
         alignItems: 'center', flexWrap: 'wrap',
       }}>
         <div style={{ position: 'relative', flex: 1, minWidth: '220px' }}>
@@ -576,9 +607,9 @@ const handleSubmit = async () => {
 
       {/* ══ Add / Edit Modal ══ */}
       <CModal visible={modalVisible} onClose={handleCloseModal} size="lg" backdrop="static">
-        <CModalHeader style={{ background: '#1a3a6b', borderBottom: 'none', padding: '14px 20px' }}>
+        <CModalHeader style={{ background: 'linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%)', borderBottom: 'none', padding: '15px 20px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <div style={{ width: '32px', height: '32px', borderRadius: '8px', background: 'rgba(255,255,255,0.18)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <div style={{ width: '34px', height: '34px', borderRadius: '9px', background: 'rgba(255,255,255,0.16)', border: '1px solid rgba(255,255,255,0.22)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
               <GitBranch size={16} color="#fff" />
             </div>
             <strong style={{ color: '#fff', fontSize: '15px' }}>
@@ -587,7 +618,7 @@ const handleSubmit = async () => {
           </div>
         </CModalHeader>
 
-        <CModalBody style={{ padding: '20px 24px', background: '#f7fafd' }}>
+        <CModalBody style={{ padding: '20px 24px', background: '#f8fafc' }}>
           <SectionBar text="Branch Information" />
           <CRow className="g-3">
             <CCol md={6}>

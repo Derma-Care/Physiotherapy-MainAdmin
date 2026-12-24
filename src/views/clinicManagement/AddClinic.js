@@ -32,39 +32,46 @@ import SpecializationPermissionsSection, {
 
 /* ─── Design tokens ─── */
 const t = {
-  primary: '#1a3a6b',
-  text: '#1e293b',
+  primary: '#1e3a8a',
+  accent: '#2563eb',
+  text: '#0f172a',
   textMuted: '#64748b',
   textLight: '#94a3b8',
   surface: '#f8fafc',
   border: '#e2e8f0',
   danger: '#dc2626',
-  success: '#16a34a',
-  radius: '10px',
-  radiusSm: '6px',
-  shadow: '0 1px 3px rgba(0,0,0,0.07)',
-  shadowMd: '0 4px 12px rgba(0,0,0,0.08)',
+  success: '#059669',
+  radius: '14px',
+  radiusSm: '9px',
+  shadow: '0 2px 10px rgba(15, 23, 42, 0.05)',
+  shadowMd: '0 8px 24px rgba(15, 23, 42, 0.12)',
+}
+
+const ACTION_PILL_STYLES = {
+  create: { label: 'Create', color: '#059669', bg: '#ecfdf5', border: '#a7f3d0' },
+  read: { label: 'Read', color: '#2563eb', bg: '#eff6ff', border: '#bfdbfe' },
+  update: { label: 'Update', color: '#d97706', bg: '#fffbeb', border: '#fde68a' },
+  delete: { label: 'Delete', color: '#dc2626', bg: '#fef2f2', border: '#fecaca' },
 }
 
 /* ─── Shared UI primitives ─── */
 const SectionHeading = ({ title, subtitle }) => (
-  <div style={{ display: 'flex', alignItems: 'flex-start', gap: '10px', margin: '20px 0 14px' }}>
+  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', margin: '10px 0 10px' }}>
     <span
       style={{
-        width: '4px',
-        minHeight: '36px',
-        borderRadius: '2px',
-        backgroundColor: t.primary,
+        width: '3.5px',
+        height: subtitle ? '28px' : '16px',
+        borderRadius: '3px',
+        background: 'linear-gradient(180deg, #2563eb 0%, #1e3a8a 100%)',
         flexShrink: 0,
-        marginTop: '2px',
       }}
     />
     <div>
-      <div style={{ fontSize: '13px', fontWeight: '700', color: t.text, letterSpacing: '0.02em' }}>
+      <div style={{ fontSize: '13px', fontWeight: '700', color: t.text, letterSpacing: '-0.01em' }}>
         {title}
       </div>
       {subtitle && (
-        <div style={{ fontSize: '11px', color: t.textMuted, marginTop: '2px' }}>{subtitle}</div>
+        <div style={{ fontSize: '11.5px', color: t.textMuted, marginTop: '1px' }}>{subtitle}</div>
       )}
     </div>
   </div>
@@ -76,10 +83,10 @@ const FieldLabel = ({ children, required }) => (
       display: 'block',
       fontSize: '11px',
       fontWeight: '700',
-      color: t.textMuted,
+      color: '#475569',
       textTransform: 'uppercase',
-      letterSpacing: '0.05em',
-      marginBottom: '5px',
+      letterSpacing: '0.04em',
+      marginBottom: '4px',
     }}
   >
     {children}
@@ -102,13 +109,13 @@ const Btn = ({
 }) => {
   const bg =
     variant === 'secondary'
-      ? '#e2e8f0'
+      ? '#ffffff'
       : variant === 'danger'
-        ? t.danger
+        ? 'linear-gradient(135deg, #ef4444 0%, #dc2626 100%)'
         : variant === 'success'
-          ? t.success
-          : t.primary
-  const color = variant === 'secondary' ? t.text : '#fff'
+          ? 'linear-gradient(135deg, #10b981 0%, #059669 100%)'
+          : 'linear-gradient(135deg, #1d4ed8 0%, #1e3a8a 100%)'
+  const color = variant === 'secondary' ? '#334155' : '#fff'
   return (
     <button
       type={type}
@@ -118,24 +125,19 @@ const Btn = ({
         display: 'inline-flex',
         alignItems: 'center',
         gap: '6px',
-        padding: '8px 22px',
-        borderRadius: t.radiusSm,
+        padding: '9px 18px',
         fontSize: '13px',
         fontWeight: '600',
-        cursor: disabled ? 'not-allowed' : 'pointer',
-        border: 'none',
+        borderRadius: t.radiusSm,
+        border: variant === 'secondary' ? `1.5px solid ${t.border}` : 'none',
+        background: bg,
         color,
-        backgroundColor: bg,
+        boxShadow:
+          variant === 'secondary' ? 'none' : '0 3px 10px rgba(15, 23, 42, 0.14)',
+        cursor: disabled ? 'not-allowed' : 'pointer',
         opacity: disabled ? 0.6 : 1,
-        boxShadow: variant === 'secondary' ? 'none' : t.shadow,
-        transition: 'opacity .15s',
+        transition: 'opacity .15s, transform .15s',
         ...style,
-      }}
-      onMouseEnter={(e) => {
-        if (!disabled) e.currentTarget.style.opacity = '0.85'
-      }}
-      onMouseLeave={(e) => {
-        if (!disabled) e.currentTarget.style.opacity = '1'
       }}
     >
       {children}
@@ -148,7 +150,7 @@ const FieldGrid = ({ children, cols = 2 }) => (
     style={{
       display: 'grid',
       gridTemplateColumns: `repeat(${cols}, 1fr)`,
-      gap: '16px 24px',
+      gap: '12px 16px',
       marginBottom: '4px',
     }}
   >
@@ -170,22 +172,24 @@ const Input = ({ error, style, ...props }) => (
     style={{
       width: '100%',
       padding: '7px 10px',
-      fontSize: '13px',
-      border: `1px solid ${error ? t.danger : t.border}`,
+      fontSize: '12.5px',
+      border: `1.5px solid ${error ? t.danger : t.border}`,
       borderRadius: t.radiusSm,
       outline: 'none',
       color: props.disabled ? t.textMuted : t.text,
       backgroundColor: props.disabled ? '#f1f5f9' : '#fff',
       cursor: props.disabled ? 'not-allowed' : undefined,
       boxSizing: 'border-box',
-      transition: 'border-color .15s',
+      transition: 'border-color .15s, box-shadow .15s',
       ...style,
     }}
     onFocus={(e) => {
-      e.target.style.borderColor = t.primary
+      e.target.style.borderColor = t.accent
+      e.target.style.boxShadow = '0 0 0 3px rgba(37, 99, 235, 0.12)'
     }}
     onBlur={(e) => {
       e.target.style.borderColor = error ? t.danger : t.border
+      e.target.style.boxShadow = 'none'
     }}
   />
 )
@@ -196,8 +200,8 @@ const StyledSelect = ({ error, children, ...props }) => (
     style={{
       width: '100%',
       padding: '7px 10px',
-      fontSize: '13px',
-      border: `1px solid ${error ? t.danger : t.border}`,
+      fontSize: '12.5px',
+      border: `1.5px solid ${error ? t.danger : t.border}`,
       borderRadius: t.radiusSm,
       outline: 'none',
       color: t.text,
@@ -568,6 +572,29 @@ const validateTab = (
   return errs
 }
 
+const DEFAULT_NABH_QUESTIONS = [
+  'Are patient rights displayed prominently in the clinic?',
+  'Is informed consent taken for all procedures?',
+  'Is there a documented infection control policy?',
+  'Are hand hygiene practices followed by staff?',
+  'Is biomedical waste segregated and disposed of properly?',
+  'Are emergency exits clearly marked and accessible?',
+  'Is fire safety training conducted for staff?',
+  'Are patient records maintained and kept confidential?',
+  'Is staff trained in CPR and Basic Life Support?',
+  'Is there a system for handling patient complaints?',
+  'Are medicines stored as per guidelines with temperature monitoring?',
+  'Is there a valid pharmacist present in the clinic?',
+  'Are all medical equipment calibrated and maintained?',
+  'Are staff health checks done periodically?',
+  'Is there a documented disaster management plan?',
+  'Are safety drills conducted regularly?',
+  'Is there a system for continuous quality improvement (CQI)?',
+  'Are internal audits carried out and documented?',
+  'Are patients informed about estimated treatment costs?',
+  'Is data backup done regularly for patient records?',
+]
+
 /* ─── Main Component ─── */
 const AddClinic = ({ mode = 'add', initialData = {}, onSubmit }) => {
   const refs = {
@@ -602,10 +629,12 @@ const AddClinic = ({ mode = 'add', initialData = {}, onSubmit }) => {
   const [loadingTimings, setLoadingTimings] = useState(false)
   const [nabhQuestions, setNabhQuestions] = useState([])
   const [nabhAnswers, setNabhAnswers] = useState([])
+  const [loadingNabhQuestions, setLoadingNabhQuestions] = useState(false)
   const [showNabhModal, setShowNabhModal] = useState(false)
   const [nabhScore, setNabhScore] = useState(null)
   const [nabhSubmitted, setNabhSubmitted] = useState(false)
   const [loadingPermissions, setLoadingPermissions] = useState(false)
+  const [permSectionView, setPermSectionView] = useState('all')
 
   // In edit mode, treat a completed NABH questionnaire on the record as already-submitted
   // so the button doesn't force the user to redo it (they can still reopen via clearing state elsewhere if needed).
@@ -708,6 +737,15 @@ const AddClinic = ({ mode = 'add', initialData = {}, onSubmit }) => {
   const [specializationKeySet, setSpecializationKeySet] = useState(new Set())
   const [specializationCatalog, setSpecializationCatalog] = useState([])
 
+  const normalizeSpecializationList = (list = []) =>
+    (Array.isArray(list) ? list : []).map((s) => {
+      if (typeof s === 'string') return s
+      return {
+        id: s?.id || s?._id || s?.specializationId || '',
+        specializationName: s?.specializationName || '',
+      }
+    })
+
   const isSpecSelectedInList = (selectedSpecs = [], spec) =>
     (Array.isArray(selectedSpecs) ? selectedSpecs : []).some(
       (s) =>
@@ -803,7 +841,7 @@ const AddClinic = ({ mode = 'add', initialData = {}, onSubmit }) => {
         : [
           ...currentSpecs,
           {
-            _id: spec.specializationId,
+            id: spec.specializationId,
             specializationName: spec.specializationName,
           },
         ]
@@ -1008,23 +1046,56 @@ const AddClinic = ({ mode = 'add', initialData = {}, onSubmit }) => {
     fetchTimings()
   }, [])
 
-  useEffect(() => {
-    const fetchQuestions = async () => {
-      try {
-        const response = await axios.get(`${BASE_URL}/${getAllQuestions}`, {
-          params: { id: savedQuestionId },
-        })
-        if (response.data.success && response.data.data) {
-          const qaList = response.data.data.questionsAndAnswers || []
-          setNabhQuestions(qaList.map((item) => item.question))
-          setNabhAnswers(qaList.map((item) => item.answer))
+  const fetchNabhQuestions = async () => {
+    setLoadingNabhQuestions(true)
+    try {
+      const config = savedQuestionId ? { params: { id: savedQuestionId } } : {}
+      const response = await axios.get(`${BASE_URL}/${getAllQuestions}`, config)
+      const body = response?.data
+      const rawData = body?.data ?? body
+      let qaList = []
+      if (Array.isArray(rawData)) {
+        if (rawData.length > 0 && Array.isArray(rawData[0]?.questionsAndAnswers)) {
+          qaList = rawData[0].questionsAndAnswers
+        } else {
+          qaList = rawData
         }
-      } catch (err) {
-        console.error('Error fetching NABH questions:', err)
+      } else if (Array.isArray(rawData?.questionsAndAnswers)) {
+        qaList = rawData.questionsAndAnswers
       }
+
+      if (qaList.length > 0) {
+        setNabhQuestions(qaList.map((item) => (typeof item === 'string' ? item : item?.question || '')))
+        setNabhAnswers(
+          qaList.map((item) => (typeof item?.answer === 'boolean' ? item.answer : null)),
+        )
+        return
+      }
+    } catch (err) {
+      console.error('Error fetching NABH questions:', err)
+    } finally {
+      setLoadingNabhQuestions(false)
     }
-    fetchQuestions()
+
+    setNabhQuestions((prev) => (prev.length > 0 ? prev : DEFAULT_NABH_QUESTIONS))
+    setNabhAnswers((prev) =>
+      prev.length === DEFAULT_NABH_QUESTIONS.length
+        ? prev
+        : Array(DEFAULT_NABH_QUESTIONS.length).fill(null),
+    )
+  }
+
+  useEffect(() => {
+    fetchNabhQuestions()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [savedQuestionId])
+
+  const handleOpenNabhModal = () => {
+    if (nabhQuestions.length === 0) {
+      fetchNabhQuestions()
+    }
+    setShowNabhModal(true)
+  }
 
   useEffect(() => {
     const fetchDoctors = async () => {
@@ -1176,6 +1247,10 @@ const AddClinic = ({ mode = 'add', initialData = {}, onSubmit }) => {
         setShowNabhModal(false)
         setErrors((prev) => ({ ...prev, nabhScore: '' }))
         toast.success('NABH Score saved successfully', { position: 'top-right' })
+      } else {
+        toast.error(response?.data?.message || 'Failed to save NABH answers', {
+          position: 'top-right',
+        })
       }
     } catch (error) {
       console.error('Error saving NABH answers:', error)
@@ -1348,7 +1423,7 @@ const AddClinic = ({ mode = 'add', initialData = {}, onSubmit }) => {
         nabhScore: formData.nabhScore,
         branch: formData.branch,
         clinicOwner: formData.clinicOwner?.trim() || '',
-        specialization: Array.isArray(formData.specialization) ? formData.specialization : [],
+        specialization: normalizeSpecializationList(formData.specialization),
         // FIX: only the permissions actually given, not every template placeholder.
         permissions: finalPermissions,
       }
@@ -2358,14 +2433,19 @@ const AddClinic = ({ mode = 'add', initialData = {}, onSubmit }) => {
           </div>
         )}
         <Btn
-          onClick={() => !nabhSubmitted && setShowNabhModal(true)}
-          disabled={nabhSubmitted}
+          onClick={handleOpenNabhModal}
           variant={nabhSubmitted ? 'secondary' : 'primary'}
         >
-          {nabhSubmitted ? '✓ Questionnaire Submitted' : 'Open NABH Questionnaire'}
+          {nabhSubmitted ? '✓ Update NABH Questionnaire' : 'Open NABH Questionnaire'}
         </Btn>
-        {mode === 'edit' && nabhSubmitted && (
-          <Btn variant="secondary" onClick={() => setNabhSubmitted(false)}>
+        {nabhSubmitted && (
+          <Btn
+            variant="secondary"
+            onClick={() => {
+              setNabhSubmitted(false)
+              handleOpenNabhModal()
+            }}
+          >
             Retake Questionnaire
           </Btn>
         )}
@@ -2391,14 +2471,74 @@ const AddClinic = ({ mode = 'add', initialData = {}, onSubmit }) => {
 
     return (
       <>
-        <SectionHeading
-          title="Clinic Permissions"
-          subtitle={
-            planLabel
-              ? `Defaults loaded from the ${planLabel} plan — customize as needed`
-              : 'Select a Subscription plan in Configuration to load its default permissions'
-          }
-        />
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: '8px',
+            marginBottom: '10px',
+            padding: '8px 12px',
+            background: '#f8fafc',
+            border: `1px solid ${t.border}`,
+            borderRadius: '10px',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+            <span style={{ fontSize: '13.5px', fontWeight: '700', color: t.text }}>
+              Clinic Permissions
+            </span>
+            {planLabel && (
+              <span
+                style={{
+                  fontSize: '11px',
+                  fontWeight: '700',
+                  padding: '1px 8px',
+                  borderRadius: '999px',
+                  background: '#eff6ff',
+                  color: '#1d4ed8',
+                  border: '1px solid #bfdbfe',
+                }}
+              >
+                {planLabel} Plan
+              </span>
+            )}
+          </div>
+          <div
+            style={{
+              display: 'inline-flex',
+              backgroundColor: '#e2e8f0',
+              padding: '2px',
+              borderRadius: '7px',
+              gap: '2px',
+            }}
+          >
+            {[
+              { id: 'all', label: 'All' },
+              { id: 'modules', label: 'Modules' },
+              { id: 'specializations', label: 'Specializations' },
+            ].map((v) => (
+              <button
+                key={v.id}
+                type="button"
+                onClick={() => setPermSectionView(v.id)}
+                style={{
+                  border: 'none',
+                  borderRadius: '5px',
+                  padding: '3px 9px',
+                  fontSize: '11.5px',
+                  fontWeight: '600',
+                  cursor: 'pointer',
+                  background: permSectionView === v.id ? '#fff' : 'transparent',
+                  color: permSectionView === v.id ? '#1e3a8a' : '#475569',
+                }}
+              >
+                {v.label}
+              </button>
+            ))}
+          </div>
+        </div>
 
         {loadingPermissions ? (
           <div
@@ -2406,210 +2546,226 @@ const AddClinic = ({ mode = 'add', initialData = {}, onSubmit }) => {
               display: 'flex',
               justifyContent: 'center',
               alignItems: 'center',
-              padding: '40px 0',
+              padding: '28px 0',
             }}
           >
             <div className="spinner-border text-primary" role="status">
               <span className="visually-hidden">Loading...</span>
             </div>
-            <span style={{ marginLeft: '10px', color: t.textMuted, fontSize: '14px' }}>
+            <span style={{ marginLeft: '10px', color: t.textMuted, fontSize: '13px' }}>
               Loading permissions...
             </span>
           </div>
         ) : (
           <div>
-            {/* <div style={{ display: 'flex', gap: '10px', marginBottom: '4px' }}>
-              <Input
-                type="text"
-                placeholder="New Feature (e.g. Settings)"
-                value={formData.newFeatureInput || ''}
-                onChange={(e) => setFormData(p => ({ ...p, newFeatureInput: e.target.value }))}
-                style={{ maxWidth: '260px' }}
-              />
-              <Btn variant="secondary" onClick={handleAddNewFeature}>+ Add</Btn>
-            </div> */}
-
-            {!hasPermissions ? (
-              <div
-                style={{
-                  padding: '30px',
-                  textAlign: 'center',
-                  backgroundColor: t.surface,
-                  borderRadius: t.radiusSm,
-                  border: `1px dashed ${t.border}`,
-                  marginTop: '16px',
-                }}
-              >
-                <div style={{ fontSize: '14px', fontWeight: '600', color: t.textMuted }}>
-                  No permissions added yet
-                </div>
-                <div style={{ fontSize: '12px', color: t.textLight, marginTop: '4px' }}>
+            {(permSectionView === 'all' || permSectionView === 'modules') &&
+              (!hasPermissions ? (
+                <div
+                  style={{
+                    padding: '16px',
+                    textAlign: 'center',
+                    backgroundColor: t.surface,
+                    borderRadius: t.radiusSm,
+                    border: `1px dashed ${t.border}`,
+                    marginBottom: '10px',
+                    fontSize: '12.5px',
+                    fontWeight: '600',
+                    color: t.textMuted,
+                  }}
+                >
                   {planLabel
-                    ? `The ${planLabel} plan has no default features configured — type a feature name above to add one.`
-                    : "Select a Subscription plan above, or type a feature name to add it to this clinic's permissions."}
+                    ? `No default modules for ${planLabel} plan`
+                    : 'Select a Subscription plan in Configuration to load defaults'}
                 </div>
-              </div>
-            ) : (
-              <div
-                style={{
-                  display: 'grid',
-                  gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))',
-                  gap: '14px',
-                  marginTop: '16px',
-                }}
-              >
-                {backendFeatures.map((feature) => {
-                  const assignedActions = mergedPermissions[feature] || []
-                  const featureAvailableActions = ['create', 'read', 'update', 'delete']
-                  const actionsToRender = featureAvailableActions
+              ) : (
+                <div
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(auto-fill, minmax(195px, 1fr))',
+                    gap: '8px',
+                    marginBottom: '10px',
+                  }}
+                >
+                  {backendFeatures.map((feature) => {
+                    const assignedActions = mergedPermissions[feature] || []
+                    const featureAvailableActions = ['create', 'read', 'update', 'delete']
+                    const actionsToRender = featureAvailableActions
 
-                  const isFeatureChecked = assignedActions.length > 0
-                  const allSelected =
-                    isFeatureChecked && assignedActions.length === actionsToRender.length
-                  return (
-                    <div
-                      key={feature}
-                      style={{
-                        padding: '12px',
-                        border: `1px solid ${t.border}`,
-                        borderRadius: t.radiusSm,
-                        backgroundColor: '#fff',
-                      }}
-                    >
+                    const isFeatureChecked = assignedActions.length > 0
+                    const allSelected =
+                      isFeatureChecked && assignedActions.length === actionsToRender.length
+                    return (
                       <div
+                        key={feature}
                         style={{
-                          display: 'flex',
-                          justifyContent: 'space-between',
-                          alignItems: 'center',
-                          marginBottom: '8px',
+                          padding: '8px 10px',
+                          border: `1.5px solid ${isFeatureChecked ? '#bfdbfe' : t.border}`,
+                          borderRadius: '9px',
+                          backgroundColor: '#fff',
                         }}
                       >
-                        <label
-                          style={{
-                            fontSize: '14px',
-                            fontWeight: '700',
-                            color: t.text,
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: '8px',
-                            cursor: 'pointer',
-                            margin: 0,
-                          }}
-                        >
-                          <input
-                            type="checkbox"
-                            checked={isFeatureChecked}
-                            onChange={() => handleFeatureToggle(feature)}
-                            style={{ accentColor: t.primary, width: '16px', height: '16px' }}
-                          />
-                          {feature}
-                        </label>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                          {isFeatureChecked && (
-                            <label
-                              style={{
-                                fontSize: '12px',
-                                color: t.textMuted,
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: '4px',
-                                cursor: 'pointer',
-                                margin: 0,
-                              }}
-                            >
-                              <input
-                                type="checkbox"
-                                checked={allSelected}
-                                onChange={() => toggleAllActions(feature)}
-                                style={{ accentColor: t.primary }}
-                              />
-                              Select All
-                            </label>
-                          )}
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteFeature(feature)}
-                            style={{
-                              background: 'none',
-                              border: 'none',
-                              color: '#ef4444',
-                              cursor: 'pointer',
-                              fontSize: '16px',
-                              fontWeight: 'bold',
-                            }}
-                            title="Remove Feature"
-                          >
-                            ×
-                          </button>
-                        </div>
-                      </div>
-                      {isFeatureChecked && (
                         <div
                           style={{
                             display: 'flex',
-                            gap: '12px',
-                            flexWrap: 'wrap',
-                            marginTop: '12px',
+                            justifyContent: 'space-between',
+                            alignItems: 'center',
+                            marginBottom: isFeatureChecked ? '6px' : '0',
                           }}
                         >
-                          {actionsToRender.map((action) => (
-                            <label
-                              key={action}
+                          <label
+                            style={{
+                              fontSize: '12.5px',
+                              fontWeight: '700',
+                              color: isFeatureChecked ? t.text : t.textMuted,
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: '6px',
+                              cursor: 'pointer',
+                              margin: 0,
+                            }}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={isFeatureChecked}
+                              onChange={() => handleFeatureToggle(feature)}
+                              style={{ accentColor: t.accent, width: '14px', height: '14px' }}
+                            />
+                            {feature}
+                          </label>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                            {isFeatureChecked && (
+                              <label
+                                style={{
+                                  fontSize: '11px',
+                                  fontWeight: '600',
+                                  color: '#475569',
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  gap: '3px',
+                                  cursor: 'pointer',
+                                  margin: 0,
+                                }}
+                              >
+                                <input
+                                  type="checkbox"
+                                  checked={allSelected}
+                                  onChange={() => toggleAllActions(feature)}
+                                  style={{ accentColor: t.accent, width: '12px', height: '12px' }}
+                                />
+                                All
+                              </label>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteFeature(feature)}
                               style={{
-                                fontSize: '12px',
-                                color: t.text,
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: '4px',
+                                background: '#fef2f2',
+                                border: '1px solid #fecaca',
+                                borderRadius: '5px',
+                                color: '#ef4444',
                                 cursor: 'pointer',
-                                margin: 0,
+                                width: '19px',
+                                height: '19px',
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                fontSize: '13px',
+                                fontWeight: 'bold',
+                                lineHeight: 1,
                               }}
+                              title="Remove Feature"
                             >
-                              <input
-                                type="checkbox"
-                                checked={assignedActions.includes(action)}
-                                onChange={() => togglePermission(feature, action)}
-                                style={{ accentColor: t.primary }}
-                              />
-                              <span style={{ textTransform: 'capitalize' }}>{action}</span>
-                            </label>
-                          ))}
+                              ×
+                            </button>
+                          </div>
                         </div>
-                      )}
-                    </div>
-                  )
-                })}
-              </div>
-            )}
+                        {isFeatureChecked && (
+                          <div
+                            style={{
+                              display: 'flex',
+                              gap: '4px',
+                              flexWrap: 'wrap',
+                              marginTop: '6px',
+                            }}
+                          >
+                            {actionsToRender.map((action) => {
+                              const checked = assignedActions.includes(action)
+                              const meta = ACTION_PILL_STYLES[action] || {
+                                label: action,
+                                color: '#334155',
+                                bg: '#f1f5f9',
+                                border: '#cbd5e1',
+                              }
+                              return (
+                                <label
+                                  key={action}
+                                  style={{
+                                    fontSize: '11px',
+                                    fontWeight: '600',
+                                    color: checked ? meta.color : t.textMuted,
+                                    background: checked ? meta.bg : '#f8fafc',
+                                    border: `1px solid ${checked ? meta.border : t.border}`,
+                                    padding: '2px 7px',
+                                    borderRadius: '999px',
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    gap: '4px',
+                                    cursor: 'pointer',
+                                    margin: 0,
+                                  }}
+                                >
+                                  <input
+                                    type="checkbox"
+                                    checked={checked}
+                                    onChange={() => togglePermission(feature, action)}
+                                    style={{
+                                      accentColor: meta.color,
+                                      width: '11px',
+                                      height: '11px',
+                                    }}
+                                  />
+                                  <span>{meta.label}</span>
+                                </label>
+                              )
+                            })}
+                          </div>
+                        )}
+                      </div>
+                    )
+                  })}
+                </div>
+              ))}
 
-            <SpecializationPermissionsSection
-              value={mergedPermissions}
-              onChange={(nextPermissions) =>
-                setFormData((prev) => {
-                  const syncedSpecs =
-                    specializationCatalog.length > 0
-                      ? specializationCatalog
+            {(permSectionView === 'all' || permSectionView === 'specializations') && (
+              <SpecializationPermissionsSection
+                value={mergedPermissions}
+                onChange={(nextPermissions) =>
+                  setFormData((prev) => {
+                    const syncedSpecs =
+                      specializationCatalog.length > 0
+                        ? specializationCatalog
                           .filter(
                             (spec) =>
                               Array.isArray(nextPermissions[spec.specializationId]) &&
                               nextPermissions[spec.specializationId].length > 0,
                           )
                           .map((spec) => ({
-                            _id: spec.specializationId,
+                            id: spec.specializationId,
                             specializationName: spec.specializationName,
                           }))
-                      : prev.specialization
-                  return {
-                    ...prev,
-                    specialization: syncedSpecs,
-                    permissions: nextPermissions,
-                  }
-                })
-              }
-              onCatalogLoaded={(keys) => setSpecializationKeySet(keys)}
-              title="Specialization & SOAP Notes Permissions"
-              subtitle="Specializations selected in Basic Info are checked below. You can also check or uncheck any specialization to update permissions."
-            />
+                        : prev.specialization
+                    return {
+                      ...prev,
+                      specialization: syncedSpecs,
+                      permissions: nextPermissions,
+                    }
+                  })
+                }
+                onCatalogLoaded={(keys) => setSpecializationKeySet(keys)}
+                title="Specialization & SOAP Notes Permissions"
+                subtitle=""
+              />
+            )}
           </div>
         )}
       </>
@@ -2628,31 +2784,53 @@ const AddClinic = ({ mode = 'add', initialData = {}, onSubmit }) => {
   const isLastTab = activeTab === TABS.length - 1
 
   /* ── Render ── */
+  const progressPct = Math.round(((activeTab + 1) / TABS.length) * 100)
+
   return (
-    <div style={{ minHeight: '100vh', padding: '20px', color: t.text }}>
+    <div style={{ padding: '10px 14px 18px', color: t.text }}>
       {/* Page Header */}
       <div
         style={{
-          backgroundColor: t.primary,
-          borderRadius: t.radius,
-          padding: '14px 20px',
+          background: 'linear-gradient(135deg, #0f172a 0%, #1e3a8a 60%, #1d4ed8 100%)',
+          borderRadius: '12px',
+          padding: '12px 18px',
           display: 'flex',
           justifyContent: 'space-between',
           alignItems: 'center',
-          marginBottom: '16px',
-          boxShadow: t.shadowMd,
+          flexWrap: 'wrap',
+          gap: '10px',
+          marginBottom: '10px',
+          boxShadow: '0 4px 14px rgba(15, 23, 42, 0.1)',
         }}
       >
         <div>
-          <div style={{ fontSize: '11px', color: 'rgba(255,255,255,0.7)', fontWeight: '500' }}>
-            CLINIC MANAGEMENT
-          </div>
-          <div style={{ fontSize: '15px', fontWeight: '700', color: '#fff' }}>
+          <div style={{ fontSize: '16px', fontWeight: '800', color: '#fff' }}>
             {mode === 'edit' ? 'Edit Clinic' : 'Add New Clinic'}
           </div>
         </div>
-        <div style={{ fontSize: '12px', color: 'rgba(255,255,255,0.6)' }}>
-          Step {activeTab + 1} of {TABS.length}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+          <span style={{ fontSize: '11.5px', color: '#e2e8f0', fontWeight: '700' }}>
+            Step {activeTab + 1}/{TABS.length}
+          </span>
+          <div
+            style={{
+              width: '96px',
+              height: '5px',
+              background: 'rgba(255,255,255,0.2)',
+              borderRadius: '999px',
+              overflow: 'hidden',
+            }}
+          >
+            <div
+              style={{
+                width: `${progressPct}%`,
+                height: '100%',
+                background: 'linear-gradient(90deg, #34d399 0%, #10b981 100%)',
+                borderRadius: '999px',
+                transition: 'width 0.25s ease',
+              }}
+            />
+          </div>
         </div>
       </div>
 
@@ -2660,14 +2838,14 @@ const AddClinic = ({ mode = 'add', initialData = {}, onSubmit }) => {
       <div
         style={{
           backgroundColor: '#fff',
-          borderRadius: t.radius,
+          borderRadius: '12px',
           boxShadow: t.shadow,
           border: `1px solid ${t.border}`,
-          marginBottom: '2px',
+          marginBottom: '10px',
           overflow: 'hidden',
         }}
       >
-        <div style={{ display: 'flex', overflowX: 'auto', borderBottom: `2px solid ${t.border}` }}>
+        <div style={{ display: 'flex', overflowX: 'auto' }}>
           {TABS.map((tab) => {
             const isActive = activeTab === tab.id
             const isCompleted = completedTabs.includes(tab.id)
@@ -2679,11 +2857,15 @@ const AddClinic = ({ mode = 'add', initialData = {}, onSubmit }) => {
                 onClick={() => handleTabClick(tab.id)}
                 style={{
                   flex: '1 1 0',
-                  minWidth: '110px',
-                  padding: '12px 8px 10px',
+                  minWidth: '98px',
+                  padding: '9px 6px 8px',
                   border: 'none',
-                  borderBottom: isActive ? `3px solid ${t.primary}` : '3px solid transparent',
-                  backgroundColor: isActive ? '#f0f4ff' : '#fff',
+                  borderBottom: isActive
+                    ? `2.5px solid ${t.accent}`
+                    : isCompleted
+                      ? `2.5px solid ${t.success}`
+                      : '2.5px solid transparent',
+                  backgroundColor: isActive ? '#eff6ff' : '#fff',
                   cursor: isAccessible ? 'pointer' : 'not-allowed',
                   transition: 'all .2s',
                   display: 'flex',
@@ -2696,15 +2878,19 @@ const AddClinic = ({ mode = 'add', initialData = {}, onSubmit }) => {
                 {/* Step indicator circle */}
                 <div
                   style={{
-                    width: '24px',
-                    height: '24px',
+                    width: '21px',
+                    height: '21px',
                     borderRadius: '50%',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    fontSize: '11px',
+                    fontSize: '10.5px',
                     fontWeight: '700',
-                    backgroundColor: isCompleted ? t.success : isActive ? t.primary : t.border,
+                    backgroundColor: isCompleted
+                      ? t.success
+                      : isActive
+                        ? t.accent
+                        : '#e2e8f0',
                     color: isCompleted || isActive ? '#fff' : t.textMuted,
                     flexShrink: 0,
                   }}
@@ -2714,7 +2900,7 @@ const AddClinic = ({ mode = 'add', initialData = {}, onSubmit }) => {
                 <span
                   style={{
                     fontSize: '11px',
-                    fontWeight: isActive ? '700' : '500',
+                    fontWeight: isActive ? '700' : '600',
                     color: isActive ? t.primary : isCompleted ? t.success : t.textMuted,
                     whiteSpace: 'nowrap',
                   }}
@@ -2732,7 +2918,7 @@ const AddClinic = ({ mode = 'add', initialData = {}, onSubmit }) => {
         style={{
           backgroundColor: '#fff',
           color: t.text,
-          borderRadius: t.radius,
+          borderRadius: '12px',
           boxShadow: t.shadow,
           border: `1px solid ${t.border}`,
           overflow: 'hidden',
@@ -2745,7 +2931,7 @@ const AddClinic = ({ mode = 'add', initialData = {}, onSubmit }) => {
               e.preventDefault()
             }
           }}
-          style={{ padding: '24px' }}
+          style={{ padding: '16px 18px' }}
         >
           {/* Render active tab content */}
           {tabContent[activeTab]()}
@@ -2756,8 +2942,8 @@ const AddClinic = ({ mode = 'add', initialData = {}, onSubmit }) => {
               display: 'flex',
               justifyContent: 'space-between',
               alignItems: 'center',
-              paddingTop: '20px',
-              marginTop: '8px',
+              paddingTop: '14px',
+              marginTop: '6px',
               borderTop: `1px solid ${t.border}`,
             }}
           >
@@ -2805,88 +2991,113 @@ const AddClinic = ({ mode = 'add', initialData = {}, onSubmit }) => {
         size="lg"
         backdrop="static"
       >
-        <CModalHeader style={{ borderBottom: `1px solid ${t.border}`, padding: '14px 20px' }}>
-          <CModalTitle style={{ fontSize: '14px', fontWeight: '700', color: t.text }}>
-            NABH Questionnaire
+        <CModalHeader
+          style={{
+            background: 'linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%)',
+            borderBottom: 'none',
+            padding: '13px 18px',
+          }}
+        >
+          <CModalTitle style={{ fontSize: '15px', fontWeight: '700', color: '#fff' }}>
+            NABH Questionnaire ({nabhQuestions.length} Questions)
           </CModalTitle>
         </CModalHeader>
-        <CModalBody style={{ padding: '20px', maxHeight: '60vh', overflowY: 'auto' }}>
-          {nabhQuestions.map((question, index) => (
-            <div
-              key={index}
-              style={{
-                padding: '14px 16px',
-                marginBottom: '10px',
-                backgroundColor: t.surface,
-                borderRadius: t.radiusSm,
-                border: `1px solid ${t.border}`,
-              }}
-            >
-              <div
-                style={{ fontSize: '13px', fontWeight: '600', color: t.text, marginBottom: '10px' }}
-              >
-                {index + 1}. {question}
-              </div>
-              <div style={{ display: 'flex', gap: '20px' }}>
-                <label
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '6px',
-                    fontSize: '13px',
-                    fontWeight: '500',
-                    color: t.text,
-                    cursor: 'pointer',
-                  }}
-                >
-                  <input
-                    type="radio"
-                    name={`nabh-${index}`}
-                    style={{ accentColor: t.primary }}
-                    checked={nabhAnswers[index] === true}
-                    onChange={() => {
-                      const u = [...nabhAnswers]
-                      u[index] = true
-                      setNabhAnswers(u)
-                    }}
-                  />
-                  Yes
-                </label>
-                <label
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '6px',
-                    fontSize: '13px',
-                    fontWeight: '500',
-                    color: t.text,
-                    cursor: 'pointer',
-                  }}
-                >
-                  <input
-                    type="radio"
-                    name={`nabh-${index}`}
-                    style={{ accentColor: t.primary }}
-                    checked={nabhAnswers[index] === false}
-                    onChange={() => {
-                      const u = [...nabhAnswers]
-                      u[index] = false
-                      setNabhAnswers(u)
-                    }}
-                  />
-                  No
-                </label>
-              </div>
+        <CModalBody style={{ padding: '16px 18px', maxHeight: '62vh', overflowY: 'auto' }}>
+          {loadingNabhQuestions ? (
+            <div style={{ padding: '28px 0', textAlign: 'center', color: t.textMuted, fontSize: '13px' }}>
+              Loading NABH questionnaire...
             </div>
-          ))}
+          ) : nabhQuestions.length === 0 ? (
+            <div style={{ padding: '24px 0', textAlign: 'center', color: t.textMuted, fontSize: '13px' }}>
+              No questions loaded.
+            </div>
+          ) : (
+            nabhQuestions.map((question, index) => (
+              <div
+                key={index}
+                style={{
+                  padding: '10px 14px',
+                  marginBottom: '8px',
+                  backgroundColor: t.surface,
+                  borderRadius: t.radiusSm,
+                  border: `1px solid ${t.border}`,
+                }}
+              >
+                <div
+                  style={{
+                    fontSize: '12.5px',
+                    fontWeight: '600',
+                    color: t.text,
+                    marginBottom: '7px',
+                  }}
+                >
+                  {index + 1}. {question}
+                </div>
+                <div style={{ display: 'flex', gap: '14px' }}>
+                  <label
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '5px',
+                      fontSize: '12.5px',
+                      fontWeight: '600',
+                      color: nabhAnswers[index] === true ? '#059669' : t.text,
+                      cursor: 'pointer',
+                      margin: 0,
+                    }}
+                  >
+                    <input
+                      type="radio"
+                      name={`nabh-${index}`}
+                      style={{ accentColor: '#059669' }}
+                      checked={nabhAnswers[index] === true}
+                      onChange={() => {
+                        const u = [...nabhAnswers]
+                        u[index] = true
+                        setNabhAnswers(u)
+                      }}
+                    />
+                    Yes
+                  </label>
+                  <label
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '5px',
+                      fontSize: '12.5px',
+                      fontWeight: '600',
+                      color: nabhAnswers[index] === false ? '#dc2626' : t.text,
+                      cursor: 'pointer',
+                      margin: 0,
+                    }}
+                  >
+                    <input
+                      type="radio"
+                      name={`nabh-${index}`}
+                      style={{ accentColor: '#dc2626' }}
+                      checked={nabhAnswers[index] === false}
+                      onChange={() => {
+                        const u = [...nabhAnswers]
+                        u[index] = false
+                        setNabhAnswers(u)
+                      }}
+                    />
+                    No
+                  </label>
+                </div>
+              </div>
+            ))
+          )}
         </CModalBody>
         <CModalFooter
-          style={{ borderTop: `1px solid ${t.border}`, padding: '12px 20px', gap: '8px' }}
+          style={{ borderTop: `1px solid ${t.border}`, padding: '10px 18px', gap: '8px' }}
         >
           <Btn variant="secondary" onClick={() => setShowNabhModal(false)}>
             Close
           </Btn>
-          <Btn onClick={handleNabhSubmit}>Submit Answers</Btn>
+          <Btn onClick={handleNabhSubmit} disabled={nabhQuestions.length === 0}>
+            Submit Answers
+          </Btn>
         </CModalFooter>
       </CModal>
     </div>
