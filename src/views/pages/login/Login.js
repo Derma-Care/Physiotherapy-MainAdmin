@@ -80,7 +80,8 @@ export default function LoginPage() {
       <style>{`
         .bg-panel {
           background-image: url(${BgImage});
-          background-size: cover;
+          background-size: 100% 100%;
+          background-repeat: no-repeat;
           background-position: center;
           position: relative;
         }

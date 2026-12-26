@@ -17,6 +17,7 @@ import {
   cilLifeRing,
   cilNotes,
 } from '@coreui/icons'
+import { Sparkles } from 'lucide-react'
 
 const _nav = [
   {
@@ -97,6 +98,12 @@ const _nav = [
     name: 'Ads Management',
     to: '/ads-management',
     icon: <CIcon icon={cibGoogleAds} customClassName="nav-icon" />,
+  },
+  {
+    component: CNavItem,
+    name: 'Festival Management',
+    to: '/festival-management',
+    icon: <Sparkles className="nav-icon" size={18} />,
   },
   {
     component: CNavItem,

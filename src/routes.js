@@ -39,6 +39,7 @@ const Reports = React.lazy(() => import('./views/reports/Reports'))
 const SupportCenter = React.lazy(() => import('./views/supportCenter/SupportCenter'))
 const AuditLogs = React.lazy(() => import('./views/auditLogs/AuditLogs'))
 const FeatureManagement = React.lazy(() => import('./views/FeatureManagement/FeatureManagement'))
+const FestivalManagement = React.lazy(() => import('./views/FestivalManagement/FestivalManagement'))
 const DoctorDetailsPage = React.lazy(() => import('./views/Doctors/DoctorDetailsPage'))
 
 // ✅ Employee Management routes
@@ -95,6 +96,7 @@ const routes = [
   { path: '/support-center', name: 'Support Center', element: SupportCenter },
   { path: '/audit-logs', name: 'Audit Logs', element: AuditLogs },
   { path: '/feature-management', name: 'Feature Management', element: FeatureManagement },
+  { path: '/festival-management', name: 'Festival Management', element: FestivalManagement },
   { path: '/provider-management/:id', name: 'Patient View Details', element: PatientViewDetails },
   { path: '/clinicDetails', name: 'ClinicDetails', element: ClinicManagementDetails },
   { path: '/branchManagement', name: 'BranchManagement', element: BranchManagement },
