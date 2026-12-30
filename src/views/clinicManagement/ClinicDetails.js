@@ -78,9 +78,12 @@ const OPTIONAL_ADDITIONAL = [
   'subscriptionStartDate',
   'subscriptionEndDate',
   'licenseNumber',
+  'gstNumber',
   'needToGenerateSSlotsByDefault',
   'walkthrough',
   'location',
+  'reviewLink',
+  'youtubeUrl',
   'loyaltyPoints',
   'nabhScore',
   'hospitalDocuments',
@@ -521,6 +524,18 @@ const ClinicDetails = () => {
         !/^https?:\/\/[^\s]+$/.test(editableClinicData.location.trim())
       ) {
         errs.location = 'Must start with http(s)://'
+      }
+      if (
+        editableClinicData.reviewLink?.trim() &&
+        !/^https?:\/\/[^\s]+$/.test(editableClinicData.reviewLink.trim())
+      ) {
+        errs.reviewLink = 'Must start with http(s)://'
+      }
+      if (
+        editableClinicData.youtubeUrl?.trim() &&
+        !/^https?:\/\/[^\s]+$/.test(editableClinicData.youtubeUrl.trim())
+      ) {
+        errs.youtubeUrl = 'Must start with http(s)://'
       }
       if (
         editableClinicData.subscription !== 'Enterprise' &&
@@ -1530,6 +1545,20 @@ const ClinicDetails = () => {
                       </Field>
                     </CCol>
                   )}
+                  {(isEditingAdditional || hasDocValue(editableClinicData.gstNumber)) && (
+                    <CCol md={6}>
+                      <Field label="GST Number">
+                        <input
+                          className="cd-input"
+                          style={inp(false, !isEditingAdditional)}
+                          value={editableClinicData.gstNumber || ''}
+                          disabled={!isEditingAdditional}
+                          placeholder="e.g. 29ABCDE1234F1Z5"
+                          onChange={(e) => set('gstNumber', e.target.value)}
+                        />
+                      </Field>
+                    </CCol>
+                  )}
                   <CCol md={6}>
                     <Field label="Latitude" required error={formErrors.latitude}>
                       <input
@@ -1639,6 +1668,80 @@ const ClinicDetails = () => {
                               }}
                             >
                               Open Location ↗
+                            </a>
+                          )}
+                      </Field>
+                    </CCol>
+                  )}
+                  {(isEditingAdditional || hasDocValue(editableClinicData.reviewLink)) && (
+                    <CCol md={6}>
+                      <Field label="Review Link" error={formErrors.reviewLink}>
+                        <input
+                          className="cd-input"
+                          style={inp(!!formErrors.reviewLink, !isEditingAdditional)}
+                          value={editableClinicData.reviewLink ?? ''}
+                          disabled={!isEditingAdditional}
+                          placeholder="https://g.page/r/..."
+                          onChange={(e) => {
+                            const v = e.target.value
+                            set('reviewLink', v)
+                            if (v.trim() && !/^https?:\/\/[^\s]+$/.test(v.trim()))
+                              setErr('reviewLink', 'Must start with http(s)://')
+                            else clearErr('reviewLink')
+                          }}
+                        />
+                        {!isEditingAdditional &&
+                          editableClinicData.reviewLink &&
+                          !formErrors.reviewLink && (
+                            <a
+                              href={editableClinicData.reviewLink}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              style={{
+                                fontSize: '12px',
+                                color: '#1a3a6b',
+                                marginTop: '4px',
+                                display: 'block',
+                              }}
+                            >
+                              Open Review Link ↗
+                            </a>
+                          )}
+                      </Field>
+                    </CCol>
+                  )}
+                  {(isEditingAdditional || hasDocValue(editableClinicData.youtubeUrl)) && (
+                    <CCol md={6}>
+                      <Field label="YouTube URL" error={formErrors.youtubeUrl}>
+                        <input
+                          className="cd-input"
+                          style={inp(!!formErrors.youtubeUrl, !isEditingAdditional)}
+                          value={editableClinicData.youtubeUrl ?? ''}
+                          disabled={!isEditingAdditional}
+                          placeholder="https://youtube.com/@clinic"
+                          onChange={(e) => {
+                            const v = e.target.value
+                            set('youtubeUrl', v)
+                            if (v.trim() && !/^https?:\/\/[^\s]+$/.test(v.trim()))
+                              setErr('youtubeUrl', 'Must start with http(s)://')
+                            else clearErr('youtubeUrl')
+                          }}
+                        />
+                        {!isEditingAdditional &&
+                          editableClinicData.youtubeUrl &&
+                          !formErrors.youtubeUrl && (
+                            <a
+                              href={editableClinicData.youtubeUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              style={{
+                                fontSize: '12px',
+                                color: '#1a3a6b',
+                                marginTop: '4px',
+                                display: 'block',
+                              }}
+                            >
+                              Open YouTube ↗
                             </a>
                           )}
                       </Field>

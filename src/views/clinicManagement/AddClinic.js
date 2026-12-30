@@ -557,9 +557,23 @@ const validateTab = (
     }
     if (formData.location?.trim()) {
       try {
-        new URL(formData.location)
+        new URL(normalizeWebsite(formData.location.trim()))
       } catch {
         errs.location = 'Enter a valid URL'
+      }
+    }
+    if (formData.reviewLink?.trim()) {
+      try {
+        new URL(normalizeWebsite(formData.reviewLink.trim()))
+      } catch {
+        errs.reviewLink = 'Enter a valid URL'
+      }
+    }
+    if (formData.youtubeUrl?.trim()) {
+      try {
+        new URL(normalizeWebsite(formData.youtubeUrl.trim()))
+      } catch {
+        errs.youtubeUrl = 'Enter a valid URL'
       }
     }
   }
@@ -650,6 +664,7 @@ const AddClinic = ({ mode = 'add', initialData = {}, onSubmit }) => {
     emailAddress: '',
     website: '',
     licenseNumber: '',
+    gstNumber: '',
     issuingAuthority: '',
     recommended: false,
     needToGenerateSSlotsByDefault: false,
@@ -680,6 +695,8 @@ const AddClinic = ({ mode = 'add', initialData = {}, onSubmit }) => {
     instagramHandle: '',
     twitterHandle: '',
     facebookHandle: '',
+    reviewLink: '',
+    youtubeUrl: '',
     // NEW — which onboarding server (application) this clinic is tied to.
     // Selecting a value in Basic Info opens that server's application in a new tab.
     server: '',
@@ -1363,6 +1380,7 @@ const AddClinic = ({ mode = 'add', initialData = {}, onSubmit }) => {
         emailAddress: formData.emailAddress,
         website: formData.website?.trim() ? normalizeWebsite(formData.website.trim()) : '',
         licenseNumber: formData.licenseNumber,
+        gstNumber: formData.gstNumber?.trim() || '',
         issuingAuthority: formData.issuingAuthority,
         hospitalDocuments: await convertIfExists(formData.hospitalDocuments),
         contractorDocuments: await convertIfExists(formData.hospitalContract),
@@ -1392,6 +1410,8 @@ const AddClinic = ({ mode = 'add', initialData = {}, onSubmit }) => {
         instagramHandle: formData.instagramHandle,
         twitterHandle: formData.twitterHandle,
         facebookHandle: formData.facebookHandle,
+        reviewLink: formData.reviewLink?.trim() ? normalizeWebsite(formData.reviewLink.trim()) : '',
+        youtubeUrl: formData.youtubeUrl?.trim() ? normalizeWebsite(formData.youtubeUrl.trim()) : '',
         recommended: !!formData.recommended,
         needToGenerateSSlotsByDefault: toBool(formData.needToGenerateSSlotsByDefault),
         consultationExpiration: formData.consultationExpiration
@@ -1789,6 +1809,16 @@ const AddClinic = ({ mode = 'add', initialData = {}, onSubmit }) => {
             }}
           />
         </Field>
+        <Field label="GST Number" error={errors.gstNumber}>
+          <Input
+            type="text"
+            name="gstNumber"
+            placeholder="e.g. 29ABCDE1234F1Z5"
+            value={formData.gstNumber || ''}
+            error={errors.gstNumber}
+            onChange={handleInputChange}
+          />
+        </Field>
       </FieldGrid>
     </>
   )
@@ -2177,6 +2207,52 @@ const AddClinic = ({ mode = 'add', initialData = {}, onSubmit }) => {
             placeholder="@clinic_tweet"
             value={formData.twitterHandle}
             onChange={handleInputChange}
+          />
+        </Field>
+        <Field label="Review Link" error={errors.reviewLink}>
+          <Input
+            type="url"
+            name="reviewLink"
+            placeholder="https://g.page/r/..."
+            value={formData.reviewLink || ''}
+            error={errors.reviewLink}
+            onChange={(e) => {
+              const v = e.target.value
+              setFormData((p) => ({ ...p, reviewLink: v }))
+              if (v.trim()) {
+                try {
+                  new URL(normalizeWebsite(v.trim()))
+                  setErrors((p) => ({ ...p, reviewLink: '' }))
+                } catch {
+                  setErrors((p) => ({ ...p, reviewLink: 'Enter a valid URL' }))
+                }
+              } else {
+                setErrors((p) => ({ ...p, reviewLink: '' }))
+              }
+            }}
+          />
+        </Field>
+        <Field label="YouTube URL" error={errors.youtubeUrl}>
+          <Input
+            type="url"
+            name="youtubeUrl"
+            placeholder="https://youtube.com/@clinic"
+            value={formData.youtubeUrl || ''}
+            error={errors.youtubeUrl}
+            onChange={(e) => {
+              const v = e.target.value
+              setFormData((p) => ({ ...p, youtubeUrl: v }))
+              if (v.trim()) {
+                try {
+                  new URL(normalizeWebsite(v.trim()))
+                  setErrors((p) => ({ ...p, youtubeUrl: '' }))
+                } catch {
+                  setErrors((p) => ({ ...p, youtubeUrl: 'Enter a valid URL' }))
+                }
+              } else {
+                setErrors((p) => ({ ...p, youtubeUrl: '' }))
+              }
+            }}
           />
         </Field>
       </FieldGrid>
