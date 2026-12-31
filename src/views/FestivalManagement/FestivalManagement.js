@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import {
   BarChart3,
   Bell,
@@ -36,6 +36,7 @@ import { toast, ToastContainer } from 'react-toastify'
 import 'react-toastify/dist/ReactToastify.css'
 import PhysioEliteLogo from '../../assets/images/PhysioEliteLogo.png'
 import PhysiotherapyBg from '../../assets/images/login_bg.jpg'
+import { http } from '../../Utils/Interceptors'
 
 const STORAGE_KEY = 'physioelite_festival_themes_v1'
 
@@ -186,13 +187,20 @@ const APPT_SIDEBAR_ITEMS = [
 
 const STATUS_BADGE_STYLES = {
   ACTIVE: { backgroundColor: '#d1fae5', color: '#065f46' },
+  INACTIVE: { backgroundColor: '#fee2e2', color: '#991b1b' },
   SCHEDULED: { backgroundColor: '#dbeafe', color: '#1e40af' },
   EXPIRED: { backgroundColor: '#e2e8f0', color: '#334155' },
   DRAFT: { backgroundColor: '#fef3c7', color: '#92400e' },
 }
 
+const formatStatusLabel = (status) => {
+  if (status === true) return 'ACTIVE'
+  if (status === false) return 'INACTIVE'
+  return status || 'ACTIVE'
+}
+
 const stripInternalFields = (cfg) => {
-  const { id: _id, textColor: _textColor, ...rest } = cfg
+  const { id: _id, textColor: _textColor, status: _status, ...rest } = cfg
   return rest
 }
 
@@ -208,7 +216,11 @@ const normalizeThemeMedia = (theme) => {
       active: item.active !== false,
     }
   })
-  return { ...theme, media: normalizedMedia }
+  return {
+    ...theme,
+    id: theme?.id || theme?._id || `festival-${Date.now()}`,
+    media: normalizedMedia,
+  }
 }
 
 const loadSavedThemes = () => {
@@ -432,21 +444,47 @@ const renderHighlightedJson = (jsonStr) => {
 }
 
 const FestivalManagement = () => {
-  const [savedThemes, setSavedThemes] = useState(loadSavedThemes)
-  const [config, setConfig] = useState(() => loadSavedThemes()[0] || createDefaultConfig())
+  const [savedThemes, setSavedThemes] = useState([])
+  const [loadingThemes, setLoadingThemes] = useState(false)
+  const [config, setConfig] = useState(() => createDefaultConfig())
   const [activeMediaKey, setActiveMediaKey] = useState('header')
   const [activePreview, setActivePreview] = useState('header')
-  const [showScheduledTable, setShowScheduledTable] = useState(false)
+  const [showFormModal, setShowFormModal] = useState(false)
+  const [savingTheme, setSavingTheme] = useState(false)
+  const [deletingId, setDeletingId] = useState(null)
+  const [deleteTarget, setDeleteTarget] = useState(null)
+  const [updatingMediaStatus, setUpdatingMediaStatus] = useState(false)
   const fileInputRef = useRef(null)
 
   const persistThemesList = (nextList) => {
     setSavedThemes(nextList)
+  }
+
+  const fetchFestivalThemes = async (selectFirstIfDefault = false) => {
+    setLoadingThemes(true)
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(nextList))
-    } catch {
-      // ignore storage quota errors for large local media data URLs
+      const res = await http.get('/admin/getAllFestivalThemes', { silent: true })
+      const rawList = res?.data?.data ?? res?.data
+      if (Array.isArray(rawList)) {
+        const normalizedList = rawList.map(normalizeThemeMedia)
+        setSavedThemes(normalizedList)
+        if (selectFirstIfDefault && normalizedList.length > 0) {
+          setConfig((prev) =>
+            prev.id === 'default-new-year-2027' ? normalizedList[0] : prev,
+          )
+        }
+      }
+    } catch (err) {
+      console.error('Failed to fetch festival themes:', err)
+    } finally {
+      setLoadingThemes(false)
     }
   }
+
+  useEffect(() => {
+    fetchFestivalThemes(true)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   const updateField = (field, value) => {
     setConfig((prev) => ({ ...prev, [field]: value }))
@@ -492,6 +530,45 @@ const FestivalManagement = () => {
     if (fileInputRef.current) fileInputRef.current.value = ''
   }
 
+  const handleToggleMediaStatus = async () => {
+    const prevMedia = config.media
+    const nextActive = currentMedia.active === false
+    const nextMedia = {
+      ...prevMedia,
+      [activeMediaKey]: {
+        ...prevMedia?.[activeMediaKey],
+        active: nextActive,
+      },
+    }
+    setConfig((prev) => ({ ...prev, media: nextMedia }))
+
+    if (!isPersistedBackendId(config.id)) return
+
+    setUpdatingMediaStatus(true)
+    try {
+      const payload = {
+        login: { active: nextMedia.login?.active !== false },
+        home: { active: nextMedia.home?.active !== false },
+        appointments: { active: nextMedia.appointments?.active !== false },
+        header: { active: nextMedia.header?.active !== false },
+      }
+      const res = await http.put(`/admin/updateMediaStatusById/${config.id}`, payload, {
+        skipToast: true,
+      })
+      await fetchFestivalThemes(false)
+      toast.success(
+        res?.data?.message ||
+          `${activeMediaKey.charAt(0).toUpperCase() + activeMediaKey.slice(1)} media marked ${nextActive ? 'active' : 'inactive'}.`,
+      )
+    } catch (err) {
+      console.error('Failed to update media status:', err)
+      setConfig((prev) => ({ ...prev, media: prevMedia }))
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to update media status.')
+    } finally {
+      setUpdatingMediaStatus(false)
+    }
+  }
+
   const handleApplyMediaToAll = () => {
     if (!currentMedia.url) {
       toast.warning('Please upload a file or enter a Media URL first.')
@@ -515,23 +592,43 @@ const FestivalManagement = () => {
     toast.success('Media applied to all tabs (Login, Home, Appointments, Header).')
   }
 
-  const isExistingTheme = savedThemes.some((t) => t.id === config.id)
+  const isPersistedBackendId = (id) =>
+    Boolean(id) && id !== 'default-new-year-2027' && !String(id).startsWith('festival-')
 
-  const handleSaveTheme = () => {
+  const isExistingTheme =
+    savedThemes.some((t) => t.id === config.id) && isPersistedBackendId(config.id)
+
+  const handleSaveTheme = async () => {
     const name = (config.festivalName || '').trim()
     if (!name) {
       toast.warning('Please enter a Festival Name before saving.')
       return
     }
-    const existingIdx = savedThemes.findIndex((t) => t.id === config.id)
-    const nextList =
-      existingIdx >= 0
-        ? savedThemes.map((t, idx) => (idx === existingIdx ? config : t))
-        : [...savedThemes, config]
-    persistThemesList(nextList)
-    toast.success(
-      existingIdx >= 0 ? `Festival theme "${name}" updated.` : `Festival theme "${name}" saved.`,
-    )
+    setSavingTheme(true)
+    try {
+      const payload = stripInternalFields(config)
+      const isUpdate = isPersistedBackendId(config.id)
+      const res = isUpdate
+        ? await http.put(`/admin/updateFestivalThemeById/${config.id}`, payload, { skipToast: true })
+        : await http.post('/admin/createFestivalTheme', payload, { skipToast: true })
+      const returnedTheme = res?.data?.data ?? res?.data
+      const savedItem =
+        returnedTheme && typeof returnedTheme === 'object' && !Array.isArray(returnedTheme)
+          ? normalizeThemeMedia({ ...config, ...returnedTheme })
+          : config
+      setConfig(savedItem)
+      await fetchFestivalThemes(false)
+      setShowFormModal(false)
+      toast.success(
+        res?.data?.message ||
+          (isUpdate ? `Festival theme "${name}" updated.` : `Festival theme "${name}" saved.`),
+      )
+    } catch (err) {
+      console.error('Failed to save festival theme:', err)
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to save festival theme.')
+    } finally {
+      setSavingTheme(false)
+    }
   }
 
   const handleNewTheme = () => {
@@ -545,18 +642,36 @@ const FestivalManagement = () => {
     }
     setConfig(fresh)
     if (fileInputRef.current) fileInputRef.current.value = ''
+    setShowFormModal(true)
   }
 
-  const handleDeleteTheme = (id) => {
-    if (savedThemes.length <= 1) {
-      toast.warning('At least one festival theme must remain.')
+  const handleDeleteTheme = async (id) => {
+    if (isPersistedBackendId(id)) {
+      setDeletingId(id)
+      try {
+        const res = await http.delete(`/admin/deleteFestivalThemeById/${id}`, { skipToast: true })
+        const remaining = savedThemes.filter((t) => t.id !== id)
+        setSavedThemes(remaining)
+        if (config.id === id) {
+          setConfig(remaining.length > 0 ? remaining[0] : createDefaultConfig())
+        }
+        await fetchFestivalThemes(false)
+        toast.success(res?.data?.message || 'Festival theme deleted.')
+      } catch (err) {
+        console.error('Failed to delete festival theme:', err)
+        toast.error(err?.response?.data?.message || err?.message || 'Failed to delete festival theme.')
+      } finally {
+        setDeletingId(null)
+        setDeleteTarget(null)
+      }
       return
     }
     const nextList = savedThemes.filter((t) => t.id !== id)
-    persistThemesList(nextList)
+    setSavedThemes(nextList)
     if (config.id === id) {
-      setConfig(nextList[0])
+      setConfig(nextList.length > 0 ? nextList[0] : createDefaultConfig())
     }
+    setDeleteTarget(null)
     toast.info('Festival theme removed.')
   }
 
@@ -695,79 +810,28 @@ const FestivalManagement = () => {
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
             <button
               type="button"
-              onClick={() => setShowScheduledTable((prev) => !prev)}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '6px',
-                backgroundColor: showScheduledTable ? '#ffffff' : 'rgba(255,255,255,0.14)',
-                color: showScheduledTable ? '#124578' : '#ffffff',
-                border: '1px solid rgba(255,255,255,0.28)',
-                fontWeight: '600',
-                fontSize: '13px',
-                padding: '7px 14px',
-                borderRadius: '8px',
-                cursor: 'pointer',
-              }}
-            >
-              <Calendar size={15} color={showScheduledTable ? '#124578' : '#ffffff'} />
-              <span style={{color:"white"}}>Scheduled Festivals</span>
-              <span
-                style={{
-                  backgroundColor: showScheduledTable ? '#124578' : '#fbbf24',
-                  color: showScheduledTable ? '#ffffff' : '#0f172a',
-                  fontSize: '11px',
-                  fontWeight: '700',
-                  padding: '1px 7px',
-                  borderRadius: '999px',
-                }}
-              >
-                {savedThemes.length}
-              </span>
-            </button>
-            <button
-              type="button"
-              onClick={handleNewTheme}
+              onClick={() => fetchFestivalThemes(false)}
+              disabled={loadingThemes}
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: '6px',
                 backgroundColor: 'rgba(255,255,255,0.14)',
                 color: '#ffffff',
-                border: '1px solid rgba(255,255,255,0.25)',
+                border: '1px solid rgba(255,255,255,0.28)',
                 fontWeight: '600',
                 fontSize: '13px',
                 padding: '7px 14px',
                 borderRadius: '8px',
-                cursor: 'pointer',
+                cursor: loadingThemes ? 'not-allowed' : 'pointer',
               }}
             >
-              <Plus size={15} />
-              New Theme
+              <RefreshCw size={14} />
+              {loadingThemes ? 'Refreshing...' : 'Refresh'}
             </button>
             <button
               type="button"
-              onClick={handleSaveTheme}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '6px',
-                backgroundColor: '#10b981',
-                color: '#ffffff',
-                border: 'none',
-                fontWeight: '600',
-                fontSize: '13px',
-                padding: '8px 15px',
-                borderRadius: '8px',
-                cursor: 'pointer',
-              }}
-            >
-              <Save size={15} />
-              {isExistingTheme ? 'Update Theme' : 'Save Theme'}
-            </button>
-            <button
-              type="button"
-              onClick={handleDownloadJson}
+              onClick={handleNewTheme}
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
@@ -777,107 +841,101 @@ const FestivalManagement = () => {
                 border: 'none',
                 fontWeight: '700',
                 fontSize: '13px',
-                padding: '8px 15px',
+                padding: '8px 16px',
                 borderRadius: '8px',
                 cursor: 'pointer',
               }}
             >
-              <Download size={15} />
-              Download JSON
+              <Plus size={15} />
+              Add Festival
             </button>
           </div>
         </div>
 
-        {/* Scheduled Festivals Table (toggled from top-right button) */}
-        {showScheduledTable && (
+        {/* Scheduled Festivals Table (Main View) */}
+        <div
+          style={{
+            marginTop: '16px',
+            backgroundColor: '#ffffff',
+            border: '1px solid #e2e8f0',
+            borderRadius: '14px',
+            overflow: 'hidden',
+            boxShadow: '0 2px 8px rgba(15, 23, 42, 0.05)',
+          }}
+        >
           <div
             style={{
-              marginTop: '14px',
-              backgroundColor: '#ffffff',
-              border: '1px solid #e2e8f0',
-              borderRadius: '14px',
-              overflow: 'hidden',
-              boxShadow: '0 4px 12px rgba(15, 23, 42, 0.06)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              padding: '14px 20px',
+              borderBottom: '1px solid #e2e8f0',
+              backgroundColor: '#f8fafc',
             }}
           >
-            <div
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <Calendar size={17} color="#124578" />
+              <span style={{ fontSize: '15px', fontWeight: '700', color: '#0f172a' }}>
+                Scheduled Festivals ({savedThemes.length})
+              </span>
+            </div>
+          </div>
+
+          <div style={{ overflowX: 'auto' }}>
+            <table
               style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                padding: '12px 18px',
-                borderBottom: '1px solid #e2e8f0',
-                backgroundColor: '#f8fafc',
+                width: '100%',
+                borderCollapse: 'collapse',
+                fontSize: '12.5px',
+                textAlign: 'left',
               }}
             >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <Calendar size={16} color="#124578" />
-                <span style={{ fontSize: '14px', fontWeight: '700', color: '#0f172a' }}>
-                  Scheduled Festivals ({savedThemes.length})
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowScheduledTable(false)}
-                style={{
-                  border: '1px solid #e2e8f0',
-                  backgroundColor: '#ffffff',
-                  color: '#475569',
-                  borderRadius: '6px',
-                  padding: '4px 10px',
-                  fontSize: '12px',
-                  fontWeight: '600',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '4px',
-                  cursor: 'pointer',
-                }}
-              >
-                <X size={14} />
-                Close
-              </button>
-            </div>
-
-            <div style={{ overflowX: 'auto' }}>
-              <table
-                style={{
-                  width: '100%',
-                  borderCollapse: 'collapse',
-                  fontSize: '12.5px',
-                  textAlign: 'left',
-                }}
-              >
-                <thead style={{ backgroundColor: '#124578', color: '#ffffff' }}>
+              <thead style={{ backgroundColor: '#124578', color: '#ffffff' }}>
+                <tr>
+                  {[
+                    'S.No',
+                    'Festival Name',
+                    'Category',
+                    'Header Greeting',
+                    'Schedule',
+                    'Priority',
+                    'Status',
+                    'Flags',
+                    'Actions',
+                  ].map((col) => (
+                    <th
+                      key={col}
+                      style={{
+                        padding: '10px 12px',
+                        fontWeight: '600',
+                        color: '#ffffff',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      {col}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {loadingThemes ? (
                   <tr>
-                    {[
-                      'S.No',
-                      'Festival Name',
-                      'Category',
-                      'Header Greeting',
-                      'Schedule',
-                      'Priority',
-                      'Status',
-                      'Flags',
-                      'Actions',
-                    ].map((col) => (
-                      <th
-                        key={col}
-                        style={{
-                          padding: '10px 12px',
-                          fontWeight: '600',
-                          color: '#ffffff',
-                          whiteSpace: 'nowrap',
-                        }}
-                      >
-                        {col}
-                      </th>
-                    ))}
+                    <td colSpan={9} style={{ padding: '36px', textAlign: 'center', color: '#64748b' }}>
+                      Loading festival themes...
+                    </td>
                   </tr>
-                </thead>
-                <tbody>
-                  {savedThemes.map((item, idx) => {
-                    const rowBadge = STATUS_BADGE_STYLES[item.status] || STATUS_BADGE_STYLES.DRAFT
+                ) : savedThemes.length === 0 ? (
+                  <tr>
+                    <td colSpan={9} style={{ padding: '36px', textAlign: 'center', color: '#64748b' }}>
+                      No festival themes found. Click &ldquo;+ Add Festival&rdquo; to create one.
+                    </td>
+                  </tr>
+                ) : (
+                  savedThemes.map((item, idx) => {
+                    const statusLabel = formatStatusLabel(item.status)
+                    const rowBadge = STATUS_BADGE_STYLES[statusLabel] || STATUS_BADGE_STYLES.DRAFT
                     const isCurrent = item.id === config.id
+                    const isDeleting = deletingId === item.id
                     return (
                       <tr
                         key={item.id}
@@ -915,7 +973,7 @@ const FestivalManagement = () => {
                               ...rowBadge,
                             }}
                           >
-                            {item.status}
+                            {statusLabel}
                           </span>
                         </td>
                         <td style={{ padding: '10px 12px', fontSize: '11px', color: '#475569' }}>
@@ -933,7 +991,7 @@ const FestivalManagement = () => {
                               type="button"
                               onClick={() => {
                                 setConfig(item)
-                                setShowScheduledTable(false)
+                                setShowFormModal(true)
                               }}
                               title="Edit in Configurator"
                               style={{
@@ -979,130 +1037,158 @@ const FestivalManagement = () => {
                             >
                               <Download size={13} />
                             </button>
-                            {savedThemes.length > 1 && (
-                              <button
-                                type="button"
-                                onClick={() => handleDeleteTheme(item.id)}
-                                title="Delete theme"
-                                style={{
-                                  display: 'inline-flex',
-                                  alignItems: 'center',
-                                  padding: '5px',
-                                  borderRadius: '6px',
-                                  border: '1px solid #fecaca',
-                                  backgroundColor: '#fef2f2',
-                                  color: '#dc2626',
-                                  cursor: 'pointer',
-                                }}
-                              >
-                                <Trash2 size={13} />
-                              </button>
-                            )}
+                            <button
+                              type="button"
+                              disabled={isDeleting}
+                              onClick={() => setDeleteTarget(item)}
+                              title="Delete theme"
+                              style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '4px',
+                                padding: '4px 9px',
+                                borderRadius: '6px',
+                                border: '1px solid #fecaca',
+                                backgroundColor: '#fef2f2',
+                                color: '#dc2626',
+                                fontSize: '11.5px',
+                                fontWeight: '600',
+                                cursor: isDeleting ? 'not-allowed' : 'pointer',
+                                opacity: isDeleting ? 0.6 : 1,
+                              }}
+                            >
+                              <Trash2 size={12} />
+                              {isDeleting ? 'Deleting...' : 'Delete'}
+                            </button>
                           </div>
                         </td>
                       </tr>
                     )
-                  })}
-                </tbody>
-              </table>
-            </div>
+                  })
+                )}
+              </tbody>
+            </table>
           </div>
-        )}
+        </div>
 
-        {/* Saved Themes Quick Bar */}
-        <div
-          style={{
-            marginTop: '14px',
-            backgroundColor: '#ffffff',
-            border: '1px solid #e2e8f0',
-            borderRadius: '12px',
-            padding: '10px 14px',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '8px',
-            flexWrap: 'wrap',
-          }}
-        >
-          <span
+        {/* Add / Edit Festival Form & Preview Modal */}
+        {showFormModal && (
+          <div
             style={{
-              display: 'inline-flex',
+              position: 'fixed',
+              inset: 0,
+              backgroundColor: 'rgba(15, 23, 42, 0.6)',
+              backdropFilter: 'blur(2px)',
+              zIndex: 1050,
+              display: 'flex',
               alignItems: 'center',
-              gap: '6px',
-              fontSize: '12px',
-              fontWeight: '700',
-              color: '#475569',
-              marginRight: '4px',
+              justifyContent: 'center',
+              padding: '16px',
             }}
           >
-            <Sparkles size={14} color="#124578" />
-            Saved Themes:
-          </span>
-          {savedThemes.map((item) => {
-            const isActive = item.id === config.id
-            const itemBadge = STATUS_BADGE_STYLES[item.status] || STATUS_BADGE_STYLES.DRAFT
-            return (
+            <div
+              onClick={(e) => e.stopPropagation()}
+              style={{
+                width: '100%',
+                maxWidth: '1280px',
+                maxHeight: '92vh',
+                display: 'flex',
+                flexDirection: 'column',
+                backgroundColor: '#f8fafc',
+                borderRadius: '16px',
+                overflow: 'hidden',
+                boxShadow: '0 24px 60px rgba(15, 23, 42, 0.35)',
+              }}
+            >
+              {/* Modal Header */}
               <div
-                key={item.id}
                 style={{
-                  display: 'inline-flex',
+                  backgroundColor: '#124578',
+                  color: '#ffffff',
+                  padding: '12px 20px',
+                  display: 'flex',
+                  flexWrap: 'wrap',
                   alignItems: 'center',
-                  gap: '6px',
-                  padding: '5px 10px',
-                  borderRadius: '8px',
-                  border: `1px solid ${isActive ? '#124578' : '#e2e8f0'}`,
-                  backgroundColor: isActive ? '#eff6ff' : '#f8fafc',
-                  cursor: 'pointer',
+                  justifyContent: 'space-between',
+                  gap: '10px',
                 }}
-                onClick={() => setConfig(item)}
               >
-                <span
-                  style={{
-                    fontSize: '12px',
-                    fontWeight: isActive ? '700' : '600',
-                    color: isActive ? '#124578' : '#334155',
-                  }}
-                >
-                  {item.festivalName || 'Untitled'}
-                </span>
-                <span
-                  style={{
-                    fontSize: '10px',
-                    fontWeight: '700',
-                    padding: '1px 6px',
-                    borderRadius: '999px',
-                    ...itemBadge,
-                  }}
-                >
-                  {item.status}
-                </span>
-                {savedThemes.length > 1 && (
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                  <Sliders size={18} color="#fbbf24" />
+                  <span style={{ fontSize: '15px', fontWeight: '700', color: '#ffffff' }}>
+                    {isExistingTheme ? 'Edit Festival Theme' : 'Add Festival Theme'}
+                  </span>
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                   <button
                     type="button"
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      handleDeleteTheme(item.id)
-                    }}
-                    title="Delete theme"
+                    onClick={handleSaveTheme}
+                    disabled={savingTheme}
                     style={{
-                      border: 'none',
-                      background: 'transparent',
-                      color: '#ef4444',
-                      padding: '2px',
-                      display: 'flex',
+                      display: 'inline-flex',
                       alignItems: 'center',
+                      gap: '6px',
+                      backgroundColor: savingTheme ? '#6ee7b7' : '#10b981',
+                      color: '#ffffff',
+                      border: 'none',
+                      fontWeight: '600',
+                      fontSize: '13px',
+                      padding: '7px 14px',
+                      borderRadius: '8px',
+                      cursor: savingTheme ? 'not-allowed' : 'pointer',
+                      opacity: savingTheme ? 0.85 : 1,
+                    }}
+                  >
+                    <Save size={15} />
+                    {savingTheme ? 'Saving...' : isExistingTheme ? 'Update Theme' : 'Save Theme'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleDownloadJson}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '6px',
+                      backgroundColor: '#fbbf24',
+                      color: '#0f172a',
+                      border: 'none',
+                      fontWeight: '700',
+                      fontSize: '13px',
+                      padding: '7px 14px',
+                      borderRadius: '8px',
                       cursor: 'pointer',
                     }}
                   >
-                    <Trash2 size={13} />
+                    <Download size={15} />
+                    Download JSON
                   </button>
-                )}
+                  <button
+                    type="button"
+                    onClick={() => setShowFormModal(false)}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '4px',
+                      backgroundColor: 'rgba(255,255,255,0.16)',
+                      color: '#ffffff',
+                      border: '1px solid rgba(255,255,255,0.28)',
+                      fontWeight: '600',
+                      fontSize: '13px',
+                      padding: '7px 12px',
+                      borderRadius: '8px',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <X size={15} />
+                    Close
+                  </button>
+                </div>
               </div>
-            )
-          })}
-        </div>
 
-        {/* Main 2-Column Layout */}
-        <div className="fm-layout">
+              {/* Modal Body */}
+              <div style={{ overflowY: 'auto', padding: '18px', flex: 1 }}>
+                {/* Main 2-Column Layout */}
+                <div className="fm-layout" style={{ marginTop: 0 }}>
           {/* Left Column: Configuration Form */}
           <div
             style={{
@@ -1404,7 +1490,8 @@ const FestivalManagement = () => {
                   </div>
                   <button
                     type="button"
-                    onClick={() => updateCurrentMedia({ active: currentMedia.active === false })}
+                    disabled={updatingMediaStatus}
+                    onClick={handleToggleMediaStatus}
                     style={{
                       fontSize: '12px',
                       fontWeight: '600',
@@ -1413,11 +1500,16 @@ const FestivalManagement = () => {
                       border: `1px solid ${currentMedia.active !== false ? '#6ee7b7' : '#cbd5e1'}`,
                       padding: '7px 14px',
                       borderRadius: '8px',
-                      cursor: 'pointer',
+                      cursor: updatingMediaStatus ? 'not-allowed' : 'pointer',
+                      opacity: updatingMediaStatus ? 0.7 : 1,
                       whiteSpace: 'nowrap',
                     }}
                   >
-                    {currentMedia.active !== false ? 'Active' : 'Inactive'}
+                    {updatingMediaStatus
+                      ? 'Updating...'
+                      : currentMedia.active !== false
+                        ? 'Active'
+                        : 'Inactive'}
                   </button>
                   <button
                     type="button"
@@ -2503,7 +2595,137 @@ const FestivalManagement = () => {
               </div>
             )}
           </div>
-        </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+        {/* Delete Confirmation Modal */}
+        {deleteTarget && (
+          <div
+            style={{
+              position: 'fixed',
+              inset: 0,
+              backgroundColor: 'rgba(15, 23, 42, 0.55)',
+              backdropFilter: 'blur(2px)',
+              zIndex: 1100,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              padding: '16px',
+            }}
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              style={{
+                width: '100%',
+                maxWidth: '420px',
+                backgroundColor: '#ffffff',
+                borderRadius: '14px',
+                overflow: 'hidden',
+                boxShadow: '0 20px 50px rgba(15, 23, 42, 0.3)',
+                border: '1px solid #e2e8f0',
+              }}
+            >
+              <div
+                style={{
+                  padding: '16px 20px',
+                  borderBottom: '1px solid #f1f5f9',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <div
+                    style={{
+                      width: '32px',
+                      height: '32px',
+                      borderRadius: '8px',
+                      backgroundColor: '#fef2f2',
+                      color: '#dc2626',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    <Trash2 size={16} />
+                  </div>
+                  <span style={{ fontSize: '15px', fontWeight: '700', color: '#0f172a' }}>
+                    Delete Festival Theme
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  disabled={Boolean(deletingId)}
+                  onClick={() => setDeleteTarget(null)}
+                  style={{
+                    border: 'none',
+                    background: 'transparent',
+                    color: '#64748b',
+                    cursor: deletingId ? 'not-allowed' : 'pointer',
+                    padding: '4px',
+                  }}
+                >
+                  <X size={16} />
+                </button>
+              </div>
+              <div style={{ padding: '18px 20px', fontSize: '13.5px', color: '#334155', lineHeight: 1.5 }}>
+                Are you sure you want to delete{' '}
+                <strong style={{ color: '#0f172a' }}>
+                  {deleteTarget.festivalName || 'Untitled'}
+                </strong>
+                ? This action cannot be undone.
+              </div>
+              <div
+                style={{
+                  padding: '12px 20px',
+                  backgroundColor: '#f8fafc',
+                  borderTop: '1px solid #f1f5f9',
+                  display: 'flex',
+                  justifyContent: 'flex-end',
+                  gap: '8px',
+                }}
+              >
+                <button
+                  type="button"
+                  disabled={Boolean(deletingId)}
+                  onClick={() => setDeleteTarget(null)}
+                  style={{
+                    padding: '7px 14px',
+                    borderRadius: '8px',
+                    border: '1px solid #cbd5e1',
+                    backgroundColor: '#ffffff',
+                    color: '#334155',
+                    fontSize: '13px',
+                    fontWeight: '600',
+                    cursor: deletingId ? 'not-allowed' : 'pointer',
+                  }}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={Boolean(deletingId)}
+                  onClick={() => handleDeleteTheme(deleteTarget.id)}
+                  style={{
+                    padding: '7px 16px',
+                    borderRadius: '8px',
+                    border: 'none',
+                    backgroundColor: '#dc2626',
+                    color: '#ffffff',
+                    fontSize: '13px',
+                    fontWeight: '600',
+                    cursor: deletingId ? 'not-allowed' : 'pointer',
+                    opacity: deletingId ? 0.7 : 1,
+                  }}
+                >
+                  {deletingId ? 'Deleting...' : 'Yes, Delete'}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     </>
   )
